@@ -46,6 +46,11 @@ assert.match(pq.pqReserveId, /^0x[0-9a-f]{32}$/i);
 assert.match(pq.pqPublicCommitment, /^0x[0-9a-f]{64}$/i);
 assert.equal('pqSecretMaterial' in pq, false);
 
+const originalReserve = new Map(memoryStorage);
+await assert.rejects(createPostQuantumEnvelope(null));
+await assert.rejects(createPostQuantumEnvelope('unrelated-vault-key'));
+assert.deepEqual(memoryStorage, originalReserve);
+
 const signer = ethers.Wallet.createRandom();
 const passed = await runWalletProofCheck({ name: 'Signer', address: signer.address, privateKey: signer.privateKey }, 'nonce', now);
 assert.equal(passed.lastProofOfKeysStatus, 'passed');

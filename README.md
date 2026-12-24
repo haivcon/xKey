@@ -12,18 +12,18 @@
 
 ---
 
-## Current Release: v6.0.35
+## Current Release: v6.0.36
 
-xKey v6.0.35 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
+xKey v6.0.36 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
 
 ### What's New
 
-- Fix wallet-list identity and virtualized layout across PIN unlock, density, and scale changes.
-- Correct vanity matching, score metadata, and resumed-session filtering.
-- Respect idle auto-lock during vanity scanning and lock-on-copy for generated secrets.
-- Classify vanity address copies correctly without weakening clipboard protections.
-- Expand worker, clipboard, and light/dark layout regression coverage; 49 browser tests pass.
-- **Android release metadata:** `versionName 6.0.35`, `versionCode 133`.
+- Add experimental offline X Layer signing with ML-DSA-65 and SLH-DSA-SHA2-128s.
+- Keep existing wallets and backups unchanged. Save each new key in a separate encrypted V5 backup.
+- Verify V4 files with detached signatures and review OKB transfers before signing.
+- Use testnet pending independent review. The app never broadcasts transactions.
+- Update dependencies and verify the APK and AAB against the established xKey signing certificate.
+- **Android release metadata:** `versionName 6.0.36`, `versionCode 134`.
 ---
 
 ## Core Features
@@ -34,6 +34,7 @@ xKey v6.0.35 is the current synchronized web and Android release. This release u
 - Android Device Credential and Android Keystore integration where supported.
 - Optional privacy masking, explicit reveal/copy actions, hold-to-reveal secret viewing, clipboard safety flows, auto-lock, decoy vault, screen-capture controls, and local audit history.
 - Encrypted portable `.xkey` backups with verification flows.
+- [Experimental X Layer offline signing](contracts/README.md) with ML-DSA-65 and SLH-DSA-SHA2-128s. Each PQ key needs a separate encrypted backup. Use testnet pending independent review.
 - Shamir Secret Sharing QR recovery for offline recovery workflows.
 - No custody server, no cloud sync requirement, and no telemetry requirement.
 

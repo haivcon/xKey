@@ -527,7 +527,7 @@ export default function WalletCard({ wallet, onShowQR, onDelete, onRename, onEdi
                 )}
                 {wallet.pqPrepared && (
                   <span className={`${isUltraCompact ? 'text-[0.5rem] px-1.5 py-px' : 'text-[0.55rem] px-1.5 py-[0.0625rem]'} inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 font-black uppercase leading-none text-emerald-300`}>
-                    <ShieldCheck size={10} /> PQ
+                    <ShieldCheck size={10} /> {t('keyHealth.pqReady')}
                   </span>
                 )}
                 {parseAmount(wallet.balance) > 0 && (

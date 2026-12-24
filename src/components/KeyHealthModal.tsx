@@ -125,7 +125,7 @@ export default function KeyHealthModal({ wallets, visibleWallets, onClose, onRun
               icon={<ShieldCheck size={14} />}
               label={t('keyHealth.pqReady')}
               value={`${summary.pqPrepared}/${wallets.length}`}
-              tone="success"
+              tone="neutral"
               action={(
                 <button type="button" onClick={() => setShowPqInfo(prev => !prev)} className="rounded-full border border-emerald-500/20 px-2 py-0.5 text-scale-2xs font-bold text-emerald-100 transition-colors hover:bg-emerald-500/10">
                   i

@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "solc": "0.8.30",
+    "@ethereumjs/block": "10.2.0",
+    "@ethereumjs/common": "10.2.0",
+    "@ethereumjs/util": "10.2.0",
+    "@ethereumjs/vm": "10.2.0"
+  }
+}

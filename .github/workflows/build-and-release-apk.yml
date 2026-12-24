@@ -37,9 +37,11 @@ jobs:
 
       - name: 🧾 Confirm manual release
         if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIRM_RELEASE: ${{ inputs.confirm_release }}
         run: |
           set -euo pipefail
-          if [ "${{ inputs.confirm_release }}" != "RELEASE" ]; then
+          if [ "$CONFIRM_RELEASE" != "RELEASE" ]; then
             echo "Manual release requires confirm_release=RELEASE."
             exit 1
           fi
@@ -52,6 +54,11 @@ jobs:
 
       - name: 🧪 Run focused tests
         run: npm run test
+
+      - name: Verify both X Layer account algorithms in the offline EVM
+        run: |
+          npm ci --prefix contracts --ignore-scripts
+          node --import tsx contracts/test.mjs
 
       - name: 🛡️ Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
@@ -216,19 +223,8 @@ jobs:
           echo "APK_NAME=$APK_NAME" >> $GITHUB_ENV
           echo "AAB_NAME=$AAB_NAME" >> $GITHUB_ENV
 
-      - name: ✅ Verify APK signature
-        run: |
-          set -euo pipefail
-          APKSIGNER="${ANDROID_HOME}/build-tools/34.0.0/apksigner"
-          if [ ! -x "$APKSIGNER" ]; then
-            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          fi
-          "$APKSIGNER" verify --verbose --print-certs "$APK_NAME"
-
-      - name: ✅ Verify AAB signature
-        run: |
-          set -euo pipefail
-          jarsigner -verify -verbose -certs "$AAB_NAME"
+      - name: Verify Android signatures, package and pinned release certificate
+        run: node scripts/verify-android-release.mjs "$APK_NAME" "$AAB_NAME"
 
       - name: 🧾 Generate release checksums
         run: |

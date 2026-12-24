@@ -128,6 +128,12 @@ export function useWalletGeneration({
     return verification;
   };
 
+  const abortGeneration = () => {
+    setGenerating(false);
+    setFloatingEffects([]);
+    showToast({ key: 'pq.failure', category: 'security' }, 'error');
+  };
+
   const createRandomWalletRecord = async (name: string): Promise<GeneratedWallet> => {
     let w;
     if (Number(seedWordCount) === 24) {
@@ -186,7 +192,7 @@ export function useWalletGeneration({
           newWallets.push(record);
           setGenerateProgress(i + 1);
           setFloatingEffects(prev => [...prev.slice(-4), { count: i + 1, address: record.address, key: Math.random() }]);
-          setTimeout(() => processSingle(i + 1, newWallets), 150);
+          setTimeout(() => processSingle(i + 1, newWallets).catch(abortGeneration), 150);
         } else {
           setTimeout(() => {
             setGeneratedWallets(newWallets);
@@ -197,7 +203,7 @@ export function useWalletGeneration({
           }, 800);
         }
       };
-      processSingle(0, []);
+      processSingle(0, []).catch(abortGeneration);
     } else {
       setGenerating(true);
       setGenerateProgress(0);
@@ -215,7 +221,7 @@ export function useWalletGeneration({
         setFloatingEffects(prev => [...prev.slice(-4), { count: limit, address: lastW.address, key: Math.random() }]);
 
         if (limit < count) {
-          setTimeout(() => processChunk(limit), 100);
+          setTimeout(() => processChunk(limit).catch(abortGeneration), 100);
         } else {
           setTimeout(async () => {
             const sizeBytes = new Blob([JSON.stringify(newWallets)]).size;
@@ -233,7 +239,7 @@ export function useWalletGeneration({
           }, 800);
         }
       };
-      processChunk(0);
+      processChunk(0).catch(abortGeneration);
     }
   };
 
@@ -296,6 +302,15 @@ export function useWalletGeneration({
       showToast({ key: 'createWallet.fillRequired', category: 'warning' }, 'warning');
       return;
     }
+    let reserve: Partial<GeneratedWallet> = {};
+    if (postQuantumMode) {
+      try {
+        reserve = await createPostQuantumEnvelope(aesKey);
+      } catch {
+        abortGeneration();
+        return;
+      }
+    }
     const saved = await onSave({
       name: walletName || 'Manual Wallet',
       address: manualAddress.trim(),
@@ -305,7 +320,7 @@ export function useWalletGeneration({
       notes: manualNotes.trim(),
       network: manualNetwork,
       rotationReminderMonths,
-      ...(postQuantumMode ? await createPostQuantumEnvelope(aesKey) : {}),
+      ...reserve,
       createdAt: Date.now()
     });
     const savedWallet = (Array.isArray(saved) ? saved[0] : saved) as GeneratedWallet | undefined;

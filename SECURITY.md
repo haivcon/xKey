@@ -20,18 +20,18 @@ xKey is a local cold-vault style manager. It is not a network-connected trading 
 
 ---
 
-## Current Release Security Notes: v6.0.35
+## Current Release Security Notes: v6.0.36
 
-v6.0.35 is a synchronized web and Android release. It updates release documentation, package metadata, and Android build metadata without changing the local-only custody model by default.
+v6.0.36 is a synchronized web and Android release. It updates release documentation, package metadata, and Android build metadata without changing the local-only custody model by default.
 
 Security-relevant notes:
 
-- Fix wallet-list identity and virtualized layout across PIN unlock, density, and scale changes.
-- Correct vanity matching, score metadata, and resumed-session filtering.
-- Respect idle auto-lock during vanity scanning and lock-on-copy for generated secrets.
-- Classify vanity address copies correctly without weakening clipboard protections.
-- Expand worker, clipboard, and light/dark layout regression coverage; 49 browser tests pass.
-- Android metadata is updated to `versionCode 133` and `versionName 6.0.35`.
+- Add experimental offline X Layer signing with ML-DSA-65 and SLH-DSA-SHA2-128s.
+- Keep existing wallets and backups unchanged. Save each new key in a separate encrypted V5 backup.
+- Verify V4 files with detached signatures and review OKB transfers before signing.
+- Use testnet pending independent review. The app never broadcasts transactions.
+- Update dependencies and verify the APK and AAB against the established xKey signing certificate.
+- Android metadata is updated to `versionCode 134` and `versionName 6.0.36`.
 - The offline-first vault model, encryption boundaries, backup ownership, and secret-handling requirements remain unchanged unless explicitly stated above.
 ---
 
@@ -44,6 +44,14 @@ Security-relevant notes:
 | Clipboard exposure reduction and explicit reveal/copy controls. | Malware that records the screen, keyboard, accessibility events, or clipboard contents. |
 | Idle locking, privacy masking, and protected display flows. | A user voluntarily sharing secret material or screenshots. |
 | Tamper-aware backups and local audit history. | Guaranteeing funds if keys are imported into unsafe wallets or reused elsewhere. |
+
+---
+
+## X Layer signing and Android updates
+
+- Each experimental PQ key uses the local vault's security mode and needs its own encrypted V5 backup. Preserve the password and a trusted fingerprint separately. A complete wipe removes these records. See the [recovery and signing guide](contracts/README.md).
+- A signed OKB instruction can be submitted by anyone until it expires. Use testnet pending independent review. Offline devices cannot check deployed bytecode, contract balance or nonce.
+- The GitHub APK must retain the package `com.haivcon.xkey` and the release certificate pinned in [the verification script](scripts/verify-android-release.mjs). The release workflow also verifies the AAB upload certificate. Google Play may use a different app signing key. If Android reports a signing conflict, keep the installed vault and verify the distribution channel before proceeding.
 
 ---
 

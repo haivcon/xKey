@@ -167,6 +167,10 @@ export default function useFileImport(
       if (!isCurrentOperation(generation)) return;
       if (result.files && result.files.length > 0) {
         const file = result.files[0];
+        if (/\.(xkpq|xksig)$/i.test(file.name || '')) {
+          showToast(t('pq.location'), 'warning');
+          return;
+        }
         const fileData = String(file.data || '');
         if (!isImportFileWithinLimit(file.size, fileData)) {
           showToast({ key: 'common.errorReadingFile', category: 'warning' }, 'error');

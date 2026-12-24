@@ -2,6 +2,7 @@ import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
 import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import CryptoJS from 'crypto-js';
+import { hasPQKeys } from '../features/pq/keyStore';
 import { runMigrations } from './migration';
 import {
     deleteDeviceProtectedVaultKey,
@@ -179,10 +180,10 @@ const waitForPendingWalletSave = async (storageKey: string): Promise<void> => {
     if (pending) await pending.catch(() => {});
 };
 
-const getStoredVaultCipher = async (): Promise<string> => {
+const hasStoredVaultData = async (): Promise<boolean> => {
     await waitForPendingWalletSave(STORAGE_KEYS.WALLETS);
     const { value } = await loadVaultCipher(STORAGE_KEYS.WALLETS);
-    return value || '';
+    return Boolean(value) || await hasPQKeys();
 };
 
 export const getVaultStorageStatus = async () => {
@@ -216,6 +217,17 @@ export const isBiometricAvailable = async () => {
     }
 };
 
+const unrecoverableVault = () => vaultKeyError(
+    'VAULT_KEY_UNRECOVERABLE',
+    'Unable to unlock the existing vault with the current device credential.'
+);
+
+const generateFreshVaultKey = async (): Promise<string> => {
+    // An installation can hold encrypted PQ records before its first wallet.
+    if (await hasPQKeys()) throw unrecoverableVault();
+    return runCryptoWorker<string>('GENERATE_KEY', {});
+};
+
 export const hasFallbackEncryptionKey = async () => {
     return !!(await getStoredFallbackKey());
 };
@@ -230,7 +242,7 @@ export const getVaultSecurityStatus = async () => {
     let vaultExists;
     let vaultStorageError = false;
     try {
-        vaultExists = !!(await getStoredVaultCipher());
+        vaultExists = await hasStoredVaultData();
     } catch {
         vaultExists = true;
         vaultStorageError = true;
@@ -321,7 +333,7 @@ export const getEncryptionKeyBiometric = async (
             } catch (err) {
                 const recoveredKey = await recoverDeviceCredentialKey();
                 if (recoveredKey) return recoveredKey;
-                if (await getStoredVaultCipher()) {
+                if (await hasStoredVaultData()) {
                     throw err;
                 }
             }
@@ -334,8 +346,7 @@ export const getEncryptionKeyBiometric = async (
             return fallbackKey;
         }
 
-        const storedVaultCipher = await getStoredVaultCipher();
-        if (storedVaultCipher) {
+        if (await hasStoredVaultData()) {
             try {
                 const legacyKey = await getLegacyBiometricKey(prompt);
                 if (legacyKey) {
@@ -346,13 +357,10 @@ export const getEncryptionKeyBiometric = async (
                 // Existing vault data without a recoverable key cannot be safely opened.
             }
 
-            throw vaultKeyError(
-                'VAULT_KEY_UNRECOVERABLE',
-                'Unable to unlock the existing vault with the current device credential.'
-            );
+            throw unrecoverableVault();
         }
 
-        const newKey = await runCryptoWorker<string>('GENERATE_KEY', {});
+        const newKey = await generateFreshVaultKey();
         await setDeviceProtectedVaultKey(newKey);
         if (!hardwareBoundOnly) {
             await persistFallbackEncryptionKey(newKey);
@@ -381,7 +389,7 @@ const getLegacyBiometricKey = async (prompt?: BiometricPromptText): Promise<stri
         const code = (nativeError.code || '').toLowerCase();
         if (msg.includes('itemnotfound') || msg.includes('not found') || msg.includes('no credentials') || code === 'itemnotfound') {
             const { value: fallbackKey } = await Preferences.get({ key: STORAGE_KEYS.AES_KEY_FALLBACK });
-            const newKey = fallbackKey || await runCryptoWorker<string>('GENERATE_KEY', {});
+            const newKey = fallbackKey || await generateFreshVaultKey();
             await persistBiometricEncryptionKey(newKey);
             await persistFallbackEncryptionKey(newKey);
             return newKey;
@@ -405,7 +413,7 @@ export const getEncryptionKeyFallback = async ({ createIfMissing = true }: { cre
     if (!createIfMissing) {
         throw new Error('PIN unlock is not configured for this vault.');
     }
-    const newKey = await runCryptoWorker<string>('GENERATE_KEY', {});
+    const newKey = await generateFreshVaultKey();
     await persistFallbackEncryptionKey(newKey);
     return newKey;
 };

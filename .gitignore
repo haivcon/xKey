@@ -100,6 +100,13 @@ android/local.properties
 android/app/release/
 android/**/*.iml
 
+# Private vault exports and public signing packets
+*.xkey
+*.xKey
+*.xkpq
+*.xksig
+xKey-*.json
+
 # Release artifacts
 *.apk
 *.aab

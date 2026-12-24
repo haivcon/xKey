@@ -569,6 +569,11 @@ export default function App() {
                 </button>
               </div>
 
+              <button type="button" className="glass-card flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold text-surface-100" onClick={() => { hapticTap(); setShowAdvancedTools(true); }}>
+                <ShieldCheck size={18} className="text-brand-400" />
+                {t('actionBar.advancedTools')} · {t('pq.title')}
+              </button>
+
               <div className="grid items-stretch gap-2 sm:grid-cols-3">
                 <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-center transition-transform duration-200 hover:-translate-y-0.5">
                   <ShieldCheck size={20} className="mx-auto text-emerald-300" />
@@ -816,7 +821,7 @@ export default function App() {
         )}
         </Suspense>
 
-        {showAdvancedTools && (
+        {showAdvancedTools && !needsPinAuth && (
           <AdvancedToolsModal
             wallets={wallets}
             filteredWallets={filteredWallets}

@@ -2,6 +2,23 @@
 
 All notable changes to xKey are summarized here. Older details are intentionally compact so the current release remains easy to audit.
 
+## [6.0.36] - 2026-12-24
+
+### Release Notes
+
+- Add experimental offline X Layer signing with ML-DSA-65 and SLH-DSA-SHA2-128s.
+- Keep existing wallets and backups unchanged. Save each new key in a separate encrypted V5 backup.
+- Verify V4 files with detached signatures and review OKB transfers before signing.
+- Use testnet pending independent review. The app never broadcasts transactions.
+- Update dependencies and verify the APK and AAB against the established xKey signing certificate.
+
+### Release Metadata
+
+- `package.json`: `6.0.36`
+- `package-lock.json`: `6.0.36`
+- Android `versionName`: `6.0.36`
+- Android `versionCode`: `134`
+
 ## [6.0.35] - 2026-10-04
 
 ### Release Notes

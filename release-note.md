@@ -1,5 +1,5 @@
-Fix wallet-list identity and virtualized layout across PIN unlock, density, and scale changes.
-Correct vanity matching, score metadata, and resumed-session filtering.
-Respect idle auto-lock during vanity scanning and lock-on-copy for generated secrets.
-Classify vanity address copies correctly without weakening clipboard protections.
-Expand worker, clipboard, and light/dark layout regression coverage; 49 browser tests pass.
+Add experimental offline X Layer signing with ML-DSA-65 and SLH-DSA-SHA2-128s.
+Keep existing wallets and backups unchanged. Save each new key in a separate encrypted V5 backup.
+Verify V4 files with detached signatures and review OKB transfers before signing.
+Use testnet pending independent review. The app never broadcasts transactions.
+Update dependencies and verify the APK and AAB against the established xKey signing certificate.

@@ -1,14 +1,15 @@
 {
   "name": "xkey",
   "private": true,
-  "version": "6.0.35",
+  "version": "6.0.36",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
-    "test": "npm run test:android-version && npm run test:shamir && npm run test:reed-solomon && npm run test:vanity && npm run test:vanity-score && npm run test:vanity-wallet-helpers && npm run test:vanity-render-helpers && npm run test:entropy-quality && npm run test:key-health && npm run test:backup-import && npm run test:backup-utils && npm run test:backup-password-policy && npm run test:backup-sandbox && npm run test:backup-selection && npm run test:secret-detection && npm run test:security-tab-utils && npm run test:security-config-import && npm run test:security-attacks && npm run test:pin-credential && npm run test:vault-envelope && npm run test:verified-persistence && npm run test:csv-import-export && npm run test:import-file-limits",
+    "test:pq": "tsx tests/pq.test.mjs",
+    "test": "npm run test:pq && npm run test:android-version && npm run test:shamir && npm run test:reed-solomon && npm run test:vanity && npm run test:vanity-score && npm run test:vanity-wallet-helpers && npm run test:vanity-render-helpers && npm run test:entropy-quality && npm run test:key-health && npm run test:backup-import && npm run test:backup-utils && npm run test:backup-password-policy && npm run test:backup-sandbox && npm run test:backup-selection && npm run test:secret-detection && npm run test:security-tab-utils && npm run test:security-config-import && npm run test:security-attacks && npm run test:pin-credential && npm run test:vault-envelope && npm run test:verified-persistence && npm run test:csv-import-export && npm run test:import-file-limits",
     "test:android-version": "node tests/android-version.test.mjs",
     "test:shamir": "tsx tests/shamir.test.mjs",
     "test:reed-solomon": "tsx tests/reed-solomon.test.mjs",
@@ -61,6 +62,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@noble/post-quantum": "0.8.1",
     "@tailwindcss/vite": "^4.2.4",
     "@tanstack/react-virtual": "^3.14.2",
     "@vitalets/google-translate-api": "^9.2.1",
@@ -77,8 +79,8 @@
     "tailwindcss": "^4.2.4"
   },
   "devDependencies": {
-    "@capacitor/assets": "^3.0.5",
-    "@capacitor/cli": "^8.4.0",
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.2",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.0",
     "@types/crypto-js": "^4.2.2",

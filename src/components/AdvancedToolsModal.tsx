@@ -9,6 +9,7 @@ import { exportPortableBackup, parseVaultBackupFile } from '../utils/backup/back
 import { isImportFileWithinLimit } from '../utils/importFileLimits';
 import { useToast } from '../contexts/ToastContext';
 import { useT } from '../contexts/LanguageContext';
+import XLayerPQ from './XLayerPQ';
 import PasswordInput from './shared/PasswordInput';
 import Notice from './shared/Notice';
 import type { Wallet } from '../types';
@@ -144,7 +145,7 @@ export default function AdvancedToolsModal({
 }: AdvancedToolsModalProps) {
   const t = useT();
   const { showToast } = useToast();
-  const [activeTool, setActiveTool] = useState<ToolKey>('check');
+  const [activeTool, setActiveTool] = useState<ToolKey>(wallets.length ? 'check' : 'safety');
   const [tagInput, setTagInput] = useState('');
   const [patternInput, setPatternInput] = useState('');
   const [backupPassword, setBackupPassword] = useState('');
@@ -449,6 +450,7 @@ export default function AdvancedToolsModal({
     if (activeTool === 'safety') {
       return (
         <div className="space-y-3">
+          <XLayerPQ key={isDecoyMode ? "decoy" : "main"} vault={aesKey} decoy={isDecoyMode} lockKey={SENSITIVE_EXPORT_LOCK_KEY} />
           <ActionPanel icon={LockKeyhole} title={t('advancedTools.lock')} text={sensitiveLock ? t('advancedTools.lockOn') : t('advancedTools.lockOff')} action={toggleExportLock} actionText={sensitiveLock ? t('advancedTools.disableLock') : t('advancedTools.enableLock')} />
           <div className="rounded-xl border border-surface-700 bg-surface-900 p-4">
             <div className="mb-3 flex items-center gap-2">
@@ -466,7 +468,7 @@ export default function AdvancedToolsModal({
   };
 
   return (
-    <div className="app-scaled-icons fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm sm:p-4">
+    <div className="app-scaled-icons fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm sm:p-4">
       <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-surface-700 bg-surface-950 shadow-2xl sm:max-h-[90vh] sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-surface-800 px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="flex items-center gap-2">

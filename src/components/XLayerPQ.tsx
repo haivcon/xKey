@@ -1,0 +1,512 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Preferences } from '@capacitor/preferences';
+import { useConfirm } from '../contexts/ConfirmContext';
+import { useT } from '../contexts/LanguageContext';
+import { requireSensitiveAction } from '../features/security/sensitiveActions';
+import { isBackupPasswordAcceptable } from '../utils/backup/backupPasswordPolicy';
+import { saveTextFile } from '../utils/fileSaver';
+import { addKey, listKeys, readKey } from '../features/pq/keyStore';
+import {
+  check,
+  fingerprint,
+  MAX_FILE,
+  qrParts,
+  schemes,
+  MAINNET,
+  TESTNET,
+  type Chain,
+  transferDetails,
+  type Identity,
+  type Scheme,
+  type Transfer,
+} from '../features/pq/protocol';
+import PQWorker from '../workers/pq.worker?worker&inline';
+import type { Job, Result } from '../features/pq/engine';
+import PasswordInput from './shared/PasswordInput';
+import Notice from './shared/Notice';
+
+const field =
+  'w-full rounded-lg border border-surface-300 bg-surface-50 px-3 py-2 text-sm text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100';
+const button = 'rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50';
+const blank: Transfer = { account: '', recipient: '', amount: '', nonce: '', deadline: '' };
+
+export default function XLayerPQ({
+  vault,
+  decoy,
+  lockKey,
+}: {
+  vault: string;
+  decoy: boolean;
+  lockKey: string;
+}) {
+  const t = useT();
+  const ask = useConfirm();
+  const [keys, setKeys] = useState<string[]>([]);
+  const [selected, setSelected] = useState('');
+  const [identity, setIdentity] = useState<Identity>();
+  const [scheme, setScheme] = useState<Scheme>(schemes[0]);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [expected, setExpected] = useState('');
+  const [file, setFile] = useState<File>();
+  const [walletFile, setWalletFile] = useState<File>();
+  const [signature, setSignature] = useState<File>();
+  const [trusted, setTrusted] = useState('');
+  const [validFile, setValidFile] = useState(false);
+  const [chain, setChain] = useState<Chain>(TESTNET);
+  const [transfer, setTransfer] = useState(blank);
+  const [review, setReview] = useState<{ transfer: Transfer; digest: string }>();
+  const [packetChain, setPacketChain] = useState<Chain>();
+  const [packet, setPacket] = useState('');
+  const [index, setIndex] = useState(0);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const session = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    const control = new AbortController();
+    session.current = control;
+    listKeys(decoy)
+      .then((items) => {
+        if (!control.signal.aborted) setKeys(items);
+      })
+      .catch(() => setStatus('error'));
+    const cancel = () => control.abort();
+    window.addEventListener('xkey-autolock-fired', cancel);
+    return () => {
+      window.removeEventListener('xkey-autolock-fired', cancel);
+      cancel();
+    };
+  }, [decoy, vault]);
+
+  const run = async (op: Job['op'], key = selected) => {
+    const signal = session.current!.signal;
+    if (busy || signal.aborted) return;
+    setBusy(true);
+    setValidFile(false);
+    setStatus('');
+    setPacket('');
+    setIndex(0);
+    try {
+      if (op === 'transfer' && chain === MAINNET) {
+        if (!(await ask(t('pq.main'), { danger: true, confirmText: t('pq.transfer') })) || signal.aborted)
+          return;
+      }
+      if (op !== 'open' && op !== 'verify') {
+        const allowed = await requireSensitiveAction({
+          action: op === 'backup' ? 'backup.export' : `pq.${op}`,
+          reason: t('pq.' + op),
+        });
+        if (!allowed || signal.aborted) return;
+      }
+      const base = { vault, decoy };
+      let job: Job;
+      if (op === 'create') job = { ...base, op, scheme };
+      else if (op === 'verify') {
+        check(walletFile && signature && signature.size <= MAX_FILE);
+        job = {
+          op,
+          file: await signature.text(),
+          walletFile,
+          expected: trusted.trim(),
+        };
+      } else if (op === 'restore') {
+        check(file && file.size <= MAX_FILE);
+        job = { ...base, op, file: await file.text(), expected: expected.trim(), password };
+      } else {
+        const sealed = await readKey(decoy, key);
+        if (op === 'transfer') {
+          check(review);
+          job = {
+            ...base,
+            op,
+            sealed,
+            chainId: chain,
+            transfer: review.transfer,
+            approvedDigest: review.digest,
+          };
+        } else if (op === 'attest') {
+          check(walletFile);
+          job = { ...base, op, sealed, walletFile };
+        } else if (op === 'backup') {
+          check(isBackupPasswordAcceptable(password) && password === confirm);
+          job = { ...base, op, sealed, password };
+        } else job = { ...base, op, sealed };
+      }
+      signal.throwIfAborted();
+      const worker = new PQWorker();
+      const result = await new Promise<Result>((resolve, reject) => {
+        const stop = () => {
+          signal.removeEventListener('abort', stop);
+          reject();
+        };
+        signal.addEventListener('abort', stop, { once: true });
+        worker.onerror = stop;
+        worker.onmessageerror = stop;
+        worker.onmessage = (e) => {
+          signal.removeEventListener('abort', stop);
+          if (e.data) resolve(e.data);
+          else reject();
+        };
+        worker.postMessage(job);
+      }).finally(() => worker.terminate());
+      signal.throwIfAborted();
+      if (op === 'verify') {
+        setValidFile(true);
+        return;
+      }
+      if (result.sealed) {
+        key = await addKey(decoy, result.sealed);
+        signal.throwIfAborted();
+        setKeys((items) => Array.from(new Set([...items, key])));
+        setTransfer(blank);
+        setChain(TESTNET);
+      } else if (op !== 'open') {
+        check(identity && fingerprint(result.identity) === fingerprint(identity));
+      }
+      if (result.backup) {
+        const locked = (await Preferences.get({ key: lockKey })).value === 'true';
+        signal.throwIfAborted();
+        if (locked && !(await ask(t('pq.confirmExport'), { danger: true }))) return;
+        signal.throwIfAborted();
+        await saveTextFile(
+          'xKey-PQ-' + crypto.randomUUID() + (op === 'attest' ? '.xksig' : '.xkpq'),
+          'application/octet-stream',
+          result.backup
+        );
+      }
+      signal.throwIfAborted();
+      setIdentity(result.identity);
+      setSelected(key);
+      setPacket(result.packet || '');
+      setPacketChain(op === 'transfer' ? chain : undefined);
+      if (op === 'transfer') {
+        setTransfer(blank);
+        setChain(TESTNET);
+      }
+      setStatus(
+        {
+          attest: 'signed',
+          backup: 'saved',
+          proof: 'verified',
+          create: 'created',
+          restore: 'restored',
+          transfer: '',
+          open: '',
+        }[op]
+      );
+      setReview(undefined);
+    } catch {
+      if (!signal.aborted) setStatus('error');
+    } finally {
+      if (!signal.aborted) {
+        setBusy(false);
+        setPassword('');
+        setConfirm('');
+      }
+    }
+  };
+
+  const frames = packet ? qrParts(packet) : [];
+  return (
+    <fieldset
+      disabled={busy}
+      className="min-w-0 space-y-3 rounded-xl border border-surface-300 bg-surface-50 p-3 text-sm text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100"
+    >
+      <legend className="font-semibold">{t('pq.title')}</legend>
+      <Notice variant="warning">{t('pq.scope')}</Notice>
+      <label className="block">
+        {t('pq.algorithm')}
+        <select
+          aria-label={t('pq.algorithm')}
+          className={field}
+          value={scheme}
+          onChange={(e) => setScheme(e.target.value as Scheme)}
+        >
+          {schemes.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </label>
+      <button className={button} onClick={() => run('create')}>
+        {t('pq.create')}
+      </button>
+      {!!keys.length && (
+        <select
+          className={field}
+          value={selected}
+          aria-label={t('pq.choose')}
+          onChange={(e) => {
+            setIdentity(undefined);
+            setSelected('');
+            setReview(undefined);
+            setTransfer(blank);
+            setChain(TESTNET);
+            void run('open', e.target.value);
+          }}
+        >
+          <option disabled value="">
+            {t('pq.choose')}
+          </option>
+          {keys.map((k) => (
+            <option key={k} value={k}>
+              {k.slice(-12)}
+            </option>
+          ))}
+        </select>
+      )}
+      {identity && (
+        <div className="space-y-2">
+          <p>{t('pq.fingerprint')}</p>
+          <p dir="ltr" className="break-all select-text font-mono text-xs">
+            {identity.scheme} · {fingerprint(identity)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className={button} onClick={() => run('proof')}>
+              {t('pq.proof')}
+            </button>
+            <button
+              className={button}
+              onClick={() =>
+                saveTextFile(
+                  'xKey-' + fingerprint(identity) + '.json',
+                  'application/json',
+                  JSON.stringify(identity)
+                ).catch(() => setStatus('error'))
+              }
+            >
+              {t('pq.public')}
+            </button>
+          </div>
+        </div>
+      )}
+      <details className="space-y-2">
+        <summary>{t('pq.files')}</summary>
+        <Notice variant="warning">{t('pq.hint')}</Notice>
+        <PasswordInput
+          className={field}
+          autoComplete="new-password"
+          placeholder={t('settings.backupPassword')}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {identity && (
+          <>
+            <PasswordInput
+              className={field}
+              autoComplete="new-password"
+              placeholder={t('pq.repeat')}
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+            <button
+              className={button}
+              disabled={!isBackupPasswordAcceptable(password) || password !== confirm}
+              onClick={() => run('backup')}
+            >
+              {t('pq.backup')}
+            </button>
+          </>
+        )}
+        <input
+          className={field}
+          dir="ltr"
+          maxLength={66}
+          placeholder={t('pq.expected')}
+          value={expected}
+          onChange={(e) => setExpected(e.target.value)}
+        />
+        <label className="block">
+          {t('pq.files')} (.xkpq)
+          <input type="file" className={field} onChange={(e) => setFile(e.target.files?.[0])} />
+        </label>
+        <button className={button} disabled={!file || !password || !expected} onClick={() => run('restore')}>
+          {t('pq.restore')}
+        </button>
+      </details>
+      <details className="space-y-2">
+        <summary>{t('pq.vault')}</summary>
+        <p className="text-xs">{t('pq.vaultHint')}</p>
+        <label className="block">
+          {t('pq.original')}
+          <input
+            type="file"
+            className={field}
+            onChange={(e) => {
+              setValidFile(false);
+              setStatus('');
+              setWalletFile(e.target.files?.[0]);
+            }}
+          />
+        </label>
+        {identity && (
+          <button className={button} disabled={!walletFile} onClick={() => run('attest')}>
+            {t('pq.attest')}
+          </button>
+        )}
+        <label className="block">
+          {t('pq.sidecar')}
+          <input
+            type="file"
+            className={field}
+            onChange={(e) => {
+              setValidFile(false);
+              setSignature(e.target.files?.[0]);
+            }}
+          />
+        </label>
+        <input
+          className={field}
+          dir="ltr"
+          maxLength={66}
+          placeholder={t('pq.expected')}
+          value={trusted}
+          onChange={(e) => {
+            setValidFile(false);
+            setTrusted(e.target.value);
+          }}
+        />
+        <button
+          className={button}
+          disabled={!signature || !walletFile || !trusted}
+          onClick={() => run('verify')}
+        >
+          {t('pq.verify')}
+        </button>
+        {validFile && <Notice variant="success">{t('pq.matched')}</Notice>}
+      </details>
+      {identity && (
+        <details className="space-y-2">
+          <summary>{t('pq.transfer')}</summary>
+          <label className="block">
+            {t('createWallet.network')}
+            {review ? (
+              <strong className="block" dir="ltr">
+                {chain === MAINNET ? t('pq.mainnet') : t('pq.testnet')}
+              </strong>
+            ) : (
+              <select
+                className={field}
+                value={chain}
+                onChange={(e) => {
+                  setChain(e.target.value === String(MAINNET) ? MAINNET : TESTNET);
+                  setTransfer(blank);
+                  setStatus('');
+                  setPacket('');
+                }}
+              >
+                <option value={TESTNET}>{t('pq.testnet')}</option>
+                <option value={MAINNET}>{t('pq.mainnet')}</option>
+              </select>
+            )}
+          </label>
+          {chain === MAINNET && <Notice variant="danger">{t('pq.main')}</Notice>}
+          <Notice variant="warning">{t('pq.test')}</Notice>
+          {(Object.keys(blank) as (keyof Transfer)[]).map((name) => (
+            <label className="block break-all" key={name}>
+              {t('pq.' + name)}
+              {review ? (
+                <strong dir="ltr" className="block">
+                  {review.transfer[name]}
+                </strong>
+              ) : (
+                <input
+                  className={field}
+                  dir="ltr"
+                  maxLength={78}
+                  value={transfer[name]}
+                  onChange={(e) => {
+                    setPacket('');
+                    setTransfer({ ...transfer, [name]: e.target.value });
+                  }}
+                />
+              )}
+            </label>
+          ))}
+          {!review && (
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                setPacket('');
+                setTransfer({ ...transfer, deadline: String(Math.floor(Date.now() / 1000) + 900) });
+              }}
+            >
+              {t('pq.expires')}
+            </button>
+          )}
+          {review && (
+            <p className="text-xs break-all" dir="ltr">
+              {new Date(Number(review.transfer.deadline) * 1000).toISOString()}
+            </p>
+          )}
+          {review ? (
+            <div className="flex gap-2">
+              <button className={button} onClick={() => setReview(undefined)}>
+                {t('common.cancel')}
+              </button>
+              <button className={button} onClick={() => run('transfer')}>
+                {t('pq.transfer')}
+              </button>
+            </div>
+          ) : (
+            <button
+              className={button}
+              onClick={() => {
+                try {
+                  const { digest } = transferDetails(identity, transfer, chain);
+                  setReview({ transfer, digest });
+                  setStatus('');
+                  setPacket('');
+                } catch {
+                  setStatus('error');
+                }
+              }}
+            >
+              {t('pq.review')}
+            </button>
+          )}
+        </details>
+      )}
+      <p role="status" className="text-sm font-semibold">
+        {busy ? t('pq.busy') : status && t('pq.' + status)}
+      </p>
+      {packet && (
+        <div className="space-y-2">
+          {packetChain && (
+            <p className="font-semibold">
+              {t('pq.transfer')} · {t(packetChain === MAINNET ? 'pq.mainnet' : 'pq.testnet')}
+            </p>
+          )}
+          <Notice variant="warning">{t('pq.share')}</Notice>
+          <QRCodeSVG className="mx-auto h-auto max-w-full" value={frames[index]} size={300} marginSize={4} />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button className={button} disabled={!index} onClick={() => setIndex(index - 1)}>
+              {t('pq.prev')}
+            </button>
+            <span>
+              {index + 1} / {frames.length}
+            </span>
+            <button
+              className={button}
+              disabled={index === frames.length - 1}
+              onClick={() => setIndex(index + 1)}
+            >
+              {t('pq.next')}
+            </button>
+            <button
+              className={button}
+              onClick={() =>
+                saveTextFile('xKey-' + crypto.randomUUID() + '.json', 'application/json', packet).catch(() =>
+                  setStatus('error')
+                )
+              }
+            >
+              {t('pq.packet')}
+            </button>
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}

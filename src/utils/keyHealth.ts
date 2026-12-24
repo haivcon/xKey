@@ -187,8 +187,8 @@ export const markWalletsBackedUp = async (wallets: Wallet[], backupCreatedAt = D
   backupStatus: 'current' as const,
 }));
 
-const encryptReserveSetting = (value: string, key: string | null): string => (
-  key ? CryptoJS.AES.encrypt(value, key).toString() : value
+const encryptReserveSetting = (value: string, key: string): string => (
+  CryptoJS.AES.encrypt(value, key).toString()
 );
 
 const decryptReserveSetting = (cipher: string | null, key: string | null): string => {
@@ -206,20 +206,22 @@ const readPostQuantumReserves = async (aesKey: string | null): Promise<Record<st
   if (!value) return {};
   const decoded = decryptReserveSetting(value, aesKey);
   const parsed = JSON.parse(decoded || '{}');
-  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid legacy PQ reserves');
+  return parsed;
 };
 
-const writePostQuantumReserves = async (aesKey: string | null, reserves: Record<string, PostQuantumReserveRecord>) => {
+const writePostQuantumReserves = async (aesKey: string, reserves: Record<string, PostQuantumReserveRecord>) => {
   await Preferences.set({ key: PQ_RESERVE_KEY, value: encryptReserveSetting(JSON.stringify(reserves), aesKey) });
 };
 
 export const createPostQuantumEnvelope = async (aesKey: string | null, slots = PQ_ONE_TIME_SLOTS) => {
+  if (!aesKey) throw new Error('Vault key required');
   const secrets = Array.from({ length: slots }, () => ethers.randomBytes(32));
   const publicLeaves = secrets.map(secret => ethers.keccak256(secret));
   const commitment = ethers.keccak256(ethers.concat(publicLeaves));
   const reserveId = ethers.hexlify(ethers.randomBytes(16));
   const createdAt = Date.now();
-  const reserves = await readPostQuantumReserves(aesKey).catch((): Record<string, PostQuantumReserveRecord> => ({}));
+  const reserves = await readPostQuantumReserves(aesKey);
   reserves[reserveId] = {
     id: reserveId,
     scheme: 'lamport-sha256-prepare-v1',

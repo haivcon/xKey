@@ -76,6 +76,7 @@ const shouldIncludeIntegrityAsset = (file: string): boolean => {
     || file.includes('/App-')
     || file.includes('/storage-')
     || file.includes('/wallet-')
+    || file.includes('/integrity-')
     || file.includes('/crypto.worker-')
   );
 };
