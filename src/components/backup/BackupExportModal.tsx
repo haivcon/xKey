@@ -1,5 +1,6 @@
 ﻿import { RotateCcw, ShieldAlert, UploadCloud } from 'lucide-react';
 import BrandSlogan from '../shared/BrandSlogan';
+import { HandbookButton } from '../Handbook';
 import PasswordInput from '../shared/PasswordInput';
 import { hapticTap } from '../../utils/haptics';
 import type { TranslationFn } from '../../contexts/LanguageContext';
@@ -67,7 +68,10 @@ export default function BackupExportModal({
         <div className="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
           <UploadCloud size={22} className="text-emerald-400" />
         </div>
-        <h3 className="text-white font-bold text-center mb-1">{t('actionBar.exportBackup')}</h3>
+        <div className="flex items-center justify-center">
+          <h3 className="text-white font-bold text-center mb-1">{t('actionBar.exportBackup')}</h3>
+          <HandbookButton page="backup" />
+        </div>
         <p className="text-surface-400 text-sm text-center mb-5">{t('settings.backupSubtitle')}</p>
         {brandReminders && <BrandSlogan note={t('brand.backupExportNote')} tone="success" className="mb-4 text-center" />}
 

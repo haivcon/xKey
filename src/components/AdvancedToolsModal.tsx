@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { FilePicker } from '@capawesome/capacitor-file-picker';
+import { HandbookButton } from './Handbook';
 import Papa from 'papaparse';
 import { getAddress } from 'ethers';
 import { X, Wrench, ShieldCheck, Tags, Download, GitCompare, Search, Network, History, LockKeyhole, Merge, Sparkles, ClipboardCheck, RefreshCw, type LucideIcon } from 'lucide-react';
@@ -475,6 +476,7 @@ export default function AdvancedToolsModal({
             <Wrench size={18} className="text-brand-400" />
             <h2 className="text-sm font-bold text-white sm:text-base">{t('advancedTools.title')}</h2>
           </div>
+          <div className="ms-auto"><HandbookButton page="tools" /></div>
           <button onClick={onClose} className="rounded-full p-2 text-surface-400 hover:bg-surface-800 hover:text-white"><X size={18} /></button>
         </div>
         <div className="grid min-h-0 flex-1 lg:grid-cols-[320px_minmax(0,1fr)]">

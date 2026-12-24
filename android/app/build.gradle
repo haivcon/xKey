@@ -7,8 +7,8 @@ android {
         applicationId = "com.haivcon.xkey"
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode = 134
-        versionName = "6.0.36"
+        versionCode = 135
+        versionName = "6.0.37"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

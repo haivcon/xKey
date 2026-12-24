@@ -2,6 +2,22 @@
 
 All notable changes to xKey are summarized here. Older details are intentionally compact so the current release remains easy to audit.
 
+## [6.0.37] - 2026-12-24
+
+### Release Notes
+
+- 📖 Find the new xKey Handbook in Settings → Info, with 16 offline guides in 15 languages.
+- 🔎 Search articles, bookmark useful topics and open help directly from wallet, security and backup screens.
+- 🔑 Learn how to verify .xKey backups, save separate V5 post-quantum keys and review X Layer transfers.
+- 🔒 Auto-lock stays active while you read. Existing wallets and backup formats are unchanged.
+
+### Release Metadata
+
+- `package.json`: `6.0.37`
+- `package-lock.json`: `6.0.37`
+- Android `versionName`: `6.0.37`
+- Android `versionCode`: `135`
+
 ## [6.0.36] - 2026-12-24
 
 ### Release Notes

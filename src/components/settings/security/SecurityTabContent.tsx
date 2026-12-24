@@ -4,6 +4,7 @@ import { Preferences } from '@capacitor/preferences';
 import { useToast } from '../../../contexts/ToastContext';
 import { useConfirm } from '../../../contexts/ConfirmContext';
 import { useT } from '../../../contexts/LanguageContext';
+import { HandbookButton } from '../../Handbook';
 import { useMasterPassword } from '../../../contexts/MasterPasswordContext';
 import {
   AUTOLOCK_ENABLED_KEY,
@@ -833,7 +834,10 @@ export function SecurityTabContent({ aesKey }: SecurityTabProps) {
 
   return (
     <div className="security-tab-theme-scope">
-      <SettingsGroupLabel>{t('settings.securityOverviewGroup')}</SettingsGroupLabel>
+      <div className="flex items-center justify-between">
+        <SettingsGroupLabel>{t('settings.securityOverviewGroup')}</SettingsGroupLabel>
+        <HandbookButton page="security" />
+      </div>
 
       <SecurityStatusSection
         t={t}

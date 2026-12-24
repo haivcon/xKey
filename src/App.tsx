@@ -42,6 +42,8 @@ import useAutoBackup from './hooks/backup/useAutoBackup';
 import useWallets from './hooks/useWallets';
 import useFileImport from './hooks/useFileImport';
 import useBackButton from './hooks/useBackButton';
+import Handbook, { OpenHandbook } from './components/Handbook';
+import type { Page as HandbookPage } from './features/handbook/catalog';
 import useShakeToLock from './hooks/security/useShakeToLock';
 import useBatchSelect from './hooks/useBatchSelect';
 import useLiteMode from './hooks/useLiteMode';
@@ -315,7 +317,16 @@ export default function App() {
     setShowCreateWallet(false);
   }, []);
 
+  const [handbook, setHandbook] = useState<HandbookPage | null>(null);
+  const backFromHandbook = useCallback(() => {
+    setHandbook(page => page && page !== 'index' ? 'index' : null);
+  }, []);
+  const isAppActive = useShakeToLock(needsPinAuth, vaultLoading, setNeedsPinAuth, !!aesKey);
+  const canRead = isAppActive && !!aesKey && !needsPinAuth && !vaultLoading;
+  useEffect(() => { if (!canRead) setHandbook(null); }, [canRead]);
+
   useBackButton({
+    backFromHandbook: canRead && handbook ? backFromHandbook : undefined,
     showPasswordPrompt, setShowPasswordPrompt: dismissPasswordPrompt,
     showDuplicates, setShowDuplicates,
     showCreateWallet, setShowCreateWallet, closeCreateWallet: closeCreateWalletFromBack,
@@ -328,8 +339,6 @@ export default function App() {
     showDonate, setShowDonate,
     qrModalOpen: qrModalData.isOpen, closeQrModal,
   });
-
-  const isAppActive = useShakeToLock(needsPinAuth, vaultLoading, setNeedsPinAuth, !!aesKey);
 
   // Auto-lock after idle
   useAutoLock(() => { setNeedsPinAuth(true); }, !!aesKey);
@@ -924,7 +933,10 @@ export default function App() {
     <>
       {showSplash && <AnimatedSplash onFinish={() => setSplashAnimationDone(true)} status={integrityStatus} version={appVersion.version} />}
       <div style={{ display: (needsPinAuth && !vaultLoading) ? 'none' : 'block' }}>
-        {mainContent}
+        <OpenHandbook.Provider value={setHandbook}>{mainContent}</OpenHandbook.Provider>
+        {canRead && handbook && (
+          <Handbook page={handbook} navigate={setHandbook} onBack={backFromHandbook} />
+        )}
       </div>
       {needsPinAuth && !vaultLoading && (
         <div className="fixed inset-0 z-[10000] bg-surface-950">

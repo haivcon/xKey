@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarDays, CheckSquare, ChevronDown, ChevronUp, ClipboardPaste, Copy, Fingerprint, FolderOpen, Globe2, Hash, KeyRound, MonitorSmartphone, Package, PlusCircle, RefreshCw, Search, Settings, ShieldAlert, ShieldCheck, ShieldX, Square, Tags, Wallet, Wrench } from 'lucide-react';
 import BrandSlogan from '../shared/BrandSlogan';
+import { HandbookButton } from '../Handbook';
 import PasswordInput from '../shared/PasswordInput';
 import { asNumber, asText } from '../../app/valueFormatters';
 import type { BackupImportAnalysis } from '../../features/import/backupImportAnalysis';
@@ -328,7 +329,10 @@ export default function BackupImportPasswordModal({
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 ${integrityPresentation.haloClass}`}>
           <IntegrityIcon size={22} className={integrityPresentation.iconClass} />
         </div>
-        <h3 id="restore-backup-title" className="text-white font-bold text-center mb-1">{t('restore.title')}</h3>
+        <div className="flex items-center justify-center">
+          <h3 id="restore-backup-title" className="text-white font-bold text-center mb-1">{t('restore.title')}</h3>
+          <HandbookButton page="restore" />
+        </div>
         <p className="text-surface-300 text-sm text-center mb-4">{t('restore.desc')}</p>
         <div className="mb-4 rounded-xl border border-sky-500/25 bg-sky-500/10 p-3 text-xs leading-relaxed text-sky-100">
           <div className="font-bold uppercase tracking-wide text-sky-50">{t('restore.previewFirst')}</div>

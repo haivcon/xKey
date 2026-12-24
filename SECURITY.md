@@ -20,18 +20,17 @@ xKey is a local cold-vault style manager. It is not a network-connected trading 
 
 ---
 
-## Current Release Security Notes: v6.0.36
+## Current Release Security Notes: v6.0.37
 
-v6.0.36 is a synchronized web and Android release. It updates release documentation, package metadata, and Android build metadata without changing the local-only custody model by default.
+v6.0.37 is a synchronized web and Android release. It updates release documentation, package metadata, and Android build metadata without changing the local-only custody model by default.
 
 Security-relevant notes:
 
-- Add experimental offline X Layer signing with ML-DSA-65 and SLH-DSA-SHA2-128s.
-- Keep existing wallets and backups unchanged. Save each new key in a separate encrypted V5 backup.
-- Verify V4 files with detached signatures and review OKB transfers before signing.
-- Use testnet pending independent review. The app never broadcasts transactions.
-- Update dependencies and verify the APK and AAB against the established xKey signing certificate.
-- Android metadata is updated to `versionCode 134` and `versionName 6.0.36`.
+- 📖 Find the new xKey Handbook in Settings → Info, with 16 offline guides in 15 languages.
+- 🔎 Search articles, bookmark useful topics and open help directly from wallet, security and backup screens.
+- 🔑 Learn how to verify .xKey backups, save separate V5 post-quantum keys and review X Layer transfers.
+- 🔒 Auto-lock stays active while you read. Existing wallets and backup formats are unchanged.
+- Android metadata is updated to `versionCode 135` and `versionName 6.0.37`.
 - The offline-first vault model, encryption boundaries, backup ownership, and secret-handling requirements remain unchanged unless explicitly stated above.
 ---
 

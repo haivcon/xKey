@@ -25,6 +25,7 @@ import PQWorker from '../workers/pq.worker?worker&inline';
 import type { Job, Result } from '../features/pq/engine';
 import PasswordInput from './shared/PasswordInput';
 import Notice from './shared/Notice';
+import { HandbookButton } from './Handbook';
 
 const field =
   'w-full rounded-lg border border-surface-300 bg-surface-50 px-3 py-2 text-sm text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100';
@@ -214,7 +215,10 @@ export default function XLayerPQ({
       className="min-w-0 space-y-3 rounded-xl border border-surface-300 bg-surface-50 p-3 text-sm text-surface-900 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100"
     >
       <legend className="font-semibold">{t('pq.title')}</legend>
-      <Notice variant="warning">{t('pq.scope')}</Notice>
+      <div className="flex items-center gap-2">
+        <Notice variant="warning">{t('pq.scope')}</Notice>
+        <HandbookButton page="pq" />
+      </div>
       <label className="block">
         {t('pq.algorithm')}
         <select
@@ -282,7 +286,10 @@ export default function XLayerPQ({
       )}
       <details className="space-y-2">
         <summary>{t('pq.files')}</summary>
-        <Notice variant="warning">{t('pq.hint')}</Notice>
+        <div className="flex items-center gap-2">
+          <Notice variant="warning">{t('pq.hint')}</Notice>
+          <HandbookButton page="files" />
+        </div>
         <PasswordInput
           className={field}
           autoComplete="new-password"
@@ -378,6 +385,7 @@ export default function XLayerPQ({
       {identity && (
         <details className="space-y-2">
           <summary>{t('pq.transfer')}</summary>
+          <HandbookButton page="layer" />
           <label className="block">
             {t('createWallet.network')}
             {review ? (

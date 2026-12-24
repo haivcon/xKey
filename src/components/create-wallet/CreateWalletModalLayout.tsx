@@ -1,19 +1,22 @@
 import { Plus, X } from 'lucide-react';
 import type { TranslationFn } from '../../contexts/LanguageContext';
 import type { CreateWalletTab } from './types';
+import { HandbookButton } from '../Handbook';
 
 type CreateWalletHeaderProps = {
+  tab: CreateWalletTab;
   t: TranslationFn;
   onClose: () => void;
 };
 
-export function CreateWalletHeader({ t, onClose }: CreateWalletHeaderProps) {
+export function CreateWalletHeader({ tab, t, onClose }: CreateWalletHeaderProps) {
   return (
     <div className="flex items-center justify-between p-4 border-b border-surface-800">
       <h2 className="text-lg font-bold text-white flex items-center gap-2">
         <Plus size={18} className="text-brand-400" />
         {t('createWallet.title')}
       </h2>
+      <div className="ms-auto"><HandbookButton page={tab === 'vanity' ? 'vanity' : 'wallet'} /></div>
       <button onClick={onClose} className="p-2 hover:bg-surface-800 rounded-full transition-colors text-surface-400">
         <X size={20} />
       </button>

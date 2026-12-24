@@ -6,6 +6,7 @@ import { verifySavedTextFile } from '../../utils/fileSaver';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useT } from '../../contexts/LanguageContext';
+import { HandbookButton } from '../Handbook';
 import { useTheme } from '../../contexts/ThemeContext';
 import { hapticTap, hapticSuccess } from '../../utils/haptics';
 import QRTransferModal from '../qr/QRTransferModal';
@@ -172,7 +173,10 @@ export default function DataTab({ aesKey, onImport, onWipe }: DataTabProps) {
 
   return (
     <>
-      <SettingsGroupLabel>{t('settings.backupTitle')}</SettingsGroupLabel>
+      <div className="flex items-center justify-between">
+        <SettingsGroupLabel>{t('settings.backupTitle')}</SettingsGroupLabel>
+        <HandbookButton page="backup" />
+      </div>
 
       <VaultBackupSection
         t={t}

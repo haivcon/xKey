@@ -9,6 +9,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 type Setter<T> = (value: T) => void;
 
 type BackButtonModalStates = {
+  backFromHandbook?: () => void;
   showPasswordPrompt: boolean;
   setShowPasswordPrompt: Setter<boolean>;
   showDuplicates: boolean;
@@ -36,6 +37,7 @@ type BackButtonModalStates = {
 
 export default function useBackButton(modalStates: BackButtonModalStates): void {
   const {
+    backFromHandbook,
     showPasswordPrompt, setShowPasswordPrompt,
     showDuplicates, setShowDuplicates,
     showCreateWallet, setShowCreateWallet, closeCreateWallet,
@@ -54,6 +56,7 @@ export default function useBackButton(modalStates: BackButtonModalStates): void 
 
   useEffect(() => {
     const backButtonListener = CapacitorApp.addListener('backButton', () => {
+      if (backFromHandbook) { backFromHandbook(); return; }
       if (showPasswordPrompt) { setShowPasswordPrompt(false); return; }
       if (showDuplicates) { setShowDuplicates(false); return; }
       if (showCreateWallet) {
@@ -82,6 +85,6 @@ export default function useBackButton(modalStates: BackButtonModalStates): void 
     qrModalOpen, location.pathname, setShowPasswordPrompt, setShowDuplicates,
     setShowCreateWallet, closeCreateWallet, setShowExportCSV, setShowBackupExport, setShowAdvancedTools,
     setShowBulkNetworkModal, setShowAssetBalance, setMovingWallet, setShowDonate,
-    closeQrModal, navigate,
+    closeQrModal, navigate, backFromHandbook,
   ]);
 }

@@ -5,6 +5,7 @@ import { hapticTap } from '../../utils/haptics';
 import useAppVersion from '../../hooks/useAppVersion';
 import DonateModal from '../DonateModal';
 import BrandSlogan from '../shared/BrandSlogan';
+import { HandbookButton } from '../Handbook';
 
 export default function InfoTab() {
   const t = useT();
@@ -15,6 +16,7 @@ export default function InfoTab() {
 
   return (
     <>
+      <HandbookButton />
       {/* ═══ App Version & Open Source ═══ */}
       <div className="glass-card p-4">
         <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-center sm:text-left">

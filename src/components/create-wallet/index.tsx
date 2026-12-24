@@ -104,7 +104,7 @@ export default function CreateWalletModal({ onClose, onSave, existingWallets = [
   return (
     <div className="app-scaled-icons create-wallet-modal-shell fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 backdrop-blur-sm sm:p-4">
       <div className="create-wallet-modal-panel flex flex-col rounded-2xl border border-surface-700 bg-surface-900 shadow-2xl">
-        <CreateWalletHeader t={t} onClose={vanity.closeCreateWalletModal} />
+        <CreateWalletHeader tab={tab} t={t} onClose={vanity.closeCreateWalletModal} />
 
         <CreateWalletTabs tab={tab} setTab={setTab} t={t} />
 

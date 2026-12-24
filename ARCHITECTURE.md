@@ -121,12 +121,12 @@ The vanity generator runs as an offline CPU-bound workflow. Generated secrets mu
 
 ## 8. Android Build Metadata
 
-For v6.0.36:
+For v6.0.37:
 
-- `package.json` version: `6.0.36`
-- `package-lock.json` version: `6.0.36`
-- Android `versionName`: `6.0.36`
-- Android `versionCode`: `134`
+- `package.json` version: `6.0.37`
+- `package-lock.json` version: `6.0.37`
+- Android `versionName`: `6.0.37`
+- Android `versionCode`: `135`
 - Android application ID/package: `com.haivcon.xkey`
 
 `android/app/build.gradle` owns application version metadata and release build settings.
@@ -150,7 +150,7 @@ Release flow:
 2. Run verification commands.
 3. Commit only intended source and documentation files.
 4. Ensure local-only folders such as `1/` and build artifacts are ignored.
-5. Create an annotated tag such as `v6.0.36`.
+5. Create an annotated tag such as `v6.0.37`.
 6. Push `main` and the tag to GitHub.
 7. Let GitHub Actions build Android artifacts from the clean tag.
 
