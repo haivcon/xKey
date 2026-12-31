@@ -1,7 +1,8 @@
 import { assertEntropyQuality } from '../../utils/crypto/entropyUtils';
-import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
-import { getBytes, hexlify, keccak256, toUtf8Bytes } from 'ethers';
+import { getBytes, hexlify } from 'ethers';
+import { algorithm, digest } from './signatures';
+export { algorithm, digest } from './signatures';
+import { consent, approval, signedPacket, type Sync } from './v2';
 import { encryptEnvelope, decryptEnvelope } from '../../utils/crypto/cryptoEnvelope';
 import { encryptVaultEnvelope, decryptVaultEnvelope } from '../../utils/crypto/vaultEnvelope';
 import { isBackupPasswordAcceptable } from '../../utils/backup/backupPasswordPolicy';
@@ -22,6 +23,14 @@ const format = 'xkey-pq-backup-v5';
 const vaultFormat = 'xkey-vault-proof-v5';
 type Entry = Identity & { seed: string };
 type Operation =
+  | {
+      op: 'execute';
+      request: Sync;
+      sealed: string;
+      nextSealed?: string;
+      chainId: Chain;
+      approvedDigest: string;
+    }
   | { op: 'create'; scheme: Scheme }
   | { op: 'restore'; file: string; password: string; expected: string }
   | { op: 'open' | 'proof'; sealed: string }
@@ -33,13 +42,6 @@ export type Job =
   | { op: 'verify'; file: string; walletFile: Blob; expected: string };
 export type Result = { identity: Identity; sealed?: string; backup?: string; packet?: string };
 
-export function algorithm(scheme: Scheme) {
-  check(schemes.includes(scheme));
-  return scheme === schemes[0] ? ml_dsa65 : slh_dsa_sha2_128s;
-}
-export function digest(domain: string, data: string) {
-  return getBytes(keccak256(toUtf8Bytes(domain + '|' + data)));
-}
 function sign(entry: Entry, message: Uint8Array) {
   const algo = algorithm(entry.scheme);
   const seed = getBytes(entry.seed);
@@ -91,7 +93,7 @@ export async function processJob(job: Job): Promise<Result> {
     );
     return { identity: { scheme, publicKey } };
   }
-  check(['create', 'restore', 'open', 'proof', 'backup', 'attest', 'transfer'].includes(job.op));
+  check(['create', 'restore', 'open', 'proof', 'backup', 'attest', 'transfer', 'execute'].includes(job.op));
   check(
     typeof job.decoy === 'boolean' && typeof job.vault === 'string' && /^[0-9a-fA-F]{64}$/.test(job.vault)
   );
@@ -130,6 +132,23 @@ export async function processJob(job: Job): Promise<Result> {
     const encrypted = await encryptEnvelope({ format, ...entry }, job.password);
     const signature = hexlify(sign(entry, digest(format, encrypted)));
     return { identity, backup: JSON.stringify({ format, ...identity, encrypted, signature }) };
+  }
+  if (job.op === 'execute') {
+    const hash = approval(job.request, identity, job.chainId);
+    check(hash === job.approvedDigest);
+    const action = job.request.action;
+    let extra = {};
+    if (action.kind === 'rotate') {
+      check(job.nextSealed);
+      const next: Entry = JSON.parse(await decryptVaultEnvelope(job.nextSealed, job.vault, ctx));
+      check(fingerprint(next) === action.keyHash.toLowerCase() && schemes[action.scheme] === next.scheme);
+      extra = { nextPk: next.publicKey, acceptance: hexlify(sign(next, getBytes(consent(hash)))) };
+    }
+    const sig = sign(entry, getBytes(hash));
+    check(Number(job.request.deadline) > Math.floor(Date.now() / 1000));
+    const packet = JSON.stringify({ ...signedPacket(job.request, identity, hexlify(sig)), ...extra });
+    check(packet.length <= MAX_FILE);
+    return { identity, packet };
   }
   if (job.op === 'transfer') {
     check(job.chainId !== undefined);

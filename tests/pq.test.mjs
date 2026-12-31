@@ -104,7 +104,7 @@ for (const scheme of schemes) {
   assert.equal(decoded[1], 125000000000000000n);
   assert.equal(decoded[4], identity.publicKey);
   const valid = (input) =>
-    algo.verify(getBytes(decoded[5]), getBytes(transferDetails(identity, input).digest), pk);
+    algo.verify(getBytes(decoded[5]), getBytes(transferDetails(identity, input,1952).digest), pk);
   assert(valid(transfer));
   assert.throws(() => transferDetails(identity, transfer, 1));
   assert.throws(() => transferDetails(identity, transfer, 1952, Number(transfer.deadline)));
@@ -133,13 +133,14 @@ for (const scheme of schemes) {
     transfer,
     approvedDigest: transferDetails(identity, transfer, 196).digest,
   });
-  assert.throws(() => inspectPacket(main.packet));
+  assert.throws(() => inspectPacket(main.packet,1952));
+  assert.equal(inspectPacket(main.packet).chainId,196);
   assert.throws(() => inspectPacket(response.packet, 196));
   assert.throws(() => inspectPacket(JSON.stringify({ ...tx, chainId: 196 }), 196));
   assert.equal(inspectPacket(main.packet, 196).review.keyHash, expected);
   assert.equal(inspectPacket(JSON.stringify(identity), 196).chainId, 196);
   const frames = qrParts(response.packet);
-  assert.equal(inspectPacket(frames.join('\n')).review.keyHash, expected);
+  assert.equal(inspectPacket(frames.join('\n'),1952).review.keyHash, expected);
   assert.equal(joinParts([...frames].reverse()), response.packet);
   assert.throws(() => joinParts(frames.slice(1)));
   assert.throws(() => joinParts([frames[1], ...frames.slice(1)]));

@@ -118,3 +118,14 @@ xKey-*.json
 
 # Extra guard: never publish the local numbered scratch directory.
 /1/**
+
+# Local xKey public deployment receipts and build snapshots
+/deployments/xkey/
+
+# Local operator tools and instructions
+/scripts/deploy-xkey.mjs
+/scripts/deploy-messages.mjs
+/contracts/deployment.mjs
+/contracts/deploy.test.mjs
+/contracts/DEPLOY.vi.md
+/contracts/REVIEW.vi.md

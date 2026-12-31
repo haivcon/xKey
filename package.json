@@ -1,11 +1,13 @@
 {
   "name": "xkey",
   "private": true,
-  "version": "6.0.37",
+  "version": "6.0.38",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:companion": "vite build --config companion/vite.config.ts",
+    "test:v2": "node contracts/build-v2.mjs && node --import tsx contracts/test-v2.mjs",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "test:pq": "tsx tests/pq.test.mjs",
@@ -43,6 +45,11 @@
     "preview": "vite preview",
     "sync": "npm run build && npx cap sync android",
     "android": "npm run build && npx cap sync android && npx cap open android"
+  },
+  "overrides": {
+    "ethers": {
+      "ws": "8.23.4"
+    }
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",

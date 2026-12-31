@@ -1,5 +1,7 @@
 import { formatEther, getAddress, getBytes, hexlify, isHexString } from 'ethers';
-import { algorithm, digest } from './engine';
+import { algorithm, digest } from './signatures';
+import { Assembler } from './frames';
+import { inspectV2 } from './v2';
 import {
   accountAbi,
   check,
@@ -15,12 +17,25 @@ import {
 } from './protocol';
 
 // Verification on the companion device never needs the vault or a secret.
-export function inspectPacket(raw: string, expectedChain: Chain = TESTNET) {
+export function inspectPacket(raw: string, expectedChain: Chain = MAINNET, cachedKey = '0x') {
   check(expectedChain === TESTNET || expectedChain === MAINNET);
   check(raw.length < 100000);
+  if (raw.startsWith('xq2:')) {
+    const frames = new Assembler();
+    let value: string | undefined;
+    for (const frame of raw.split(/\r?\n/)) {
+      value = frames.accept(frame).result;
+    }
+    check(value);
+    raw = value;
+  }
   const text = raw.startsWith('[') ? joinParts(raw.split(/\r?\n/)) : raw;
   check(text.length <= MAX_FILE);
   const packet = JSON.parse(text);
+  if (packet.type === 'xkey-exec-v2')
+    return inspectV2(packet, expectedChain, cachedKey, (identity, msg, sig) =>
+      algorithm(identity.scheme).verify(sig, msg, getBytes(identity.publicKey))
+    );
   if (packet.type === 'xkey-okb-v1') {
     check(packet.chainId === expectedChain && isHexString(packet.data) && Object.keys(packet).length === 4);
     const [recipient, wei, nonce, deadline, publicKey, sig] = accountAbi.decodeFunctionData(

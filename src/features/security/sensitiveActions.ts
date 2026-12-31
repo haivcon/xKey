@@ -3,6 +3,7 @@ import { requireSensitivePin } from './sensitivePin';
 
 export type SensitiveAction =
   | 'pq.attest' | 'pq.create' | 'pq.proof' | 'pq.transfer' | 'pq.restore'
+  | 'pq.execute'
   | 'backup.export'
   | 'backup.import_replace'
   | 'backup.import_override_sandbox'

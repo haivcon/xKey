@@ -12,17 +12,17 @@
 
 ---
 
-## Current Release: v6.0.37
+## Current Release: v6.0.38
 
-xKey v6.0.37 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
+xKey v6.0.38 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
 
 ### What's New
 
-- 📖 Find the new xKey Handbook in Settings → Info, with 16 offline guides in 15 languages.
-- 🔎 Search articles, bookmark useful topics and open help directly from wallet, security and backup screens.
-- 🔑 Learn how to verify .xKey backups, save separate V5 post-quantum keys and review X Layer transfers.
-- 🔒 Auto-lock stays active while you read. Existing wallets and backup formats are unchanged.
-- **Android release metadata:** `versionName 6.0.37`, `versionCode 135`.
+- 🔐 Sign X Layer transactions offline with ML-DSA-65 or SLH-DSA-SHA2-128s.
+- 📱 Pair with Companion via animated QR. The built-in Mainnet Factory checks account addresses before creation.
+- 🔄 Rotate keys with dual confirmation and revoke ERC-1271 signatures independently.
+- 🛡️ Existing wallet and backup formats stay unchanged. Back up PQ keys separately. Smart accounts are experimental and unaudited.
+- **Android release metadata:** `versionName 6.0.38`, `versionCode 136`.
 ---
 
 ## Core Features
@@ -33,7 +33,7 @@ xKey v6.0.37 is the current synchronized web and Android release. This release u
 - Android Device Credential and Android Keystore integration where supported.
 - Optional privacy masking, explicit reveal/copy actions, hold-to-reveal secret viewing, clipboard safety flows, auto-lock, decoy vault, screen-capture controls, and local audit history.
 - Encrypted portable `.xkey` backups with verification flows.
-- [Experimental X Layer offline signing](contracts/README.md) with ML-DSA-65 and SLH-DSA-SHA2-128s. Each PQ key needs a separate encrypted backup. Use testnet pending independent review.
+- [Experimental X Layer offline signing](contracts/README.md) with ML-DSA-65 and SLH-DSA-SHA2-128s. Each PQ key needs a separate encrypted backup. The [online Companion](https://xkey.xlayer.my/companion/) targets X Layer Mainnet (196). V2 signing uses the built-in X Layer Factory and remains unaudited.
 - Shamir Secret Sharing QR recovery for offline recovery workflows.
 - No custody server, no cloud sync requirement, and no telemetry requirement.
 

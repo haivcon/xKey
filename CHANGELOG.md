@@ -2,6 +2,22 @@
 
 All notable changes to xKey are summarized here. Older details are intentionally compact so the current release remains easy to audit.
 
+## [6.0.38] - 2026-12-31
+
+### Release Notes
+
+- 🔐 Sign X Layer transactions offline with ML-DSA-65 or SLH-DSA-SHA2-128s.
+- 📱 Pair with Companion via animated QR. The built-in Mainnet Factory checks account addresses before creation.
+- 🔄 Rotate keys with dual confirmation and revoke ERC-1271 signatures independently.
+- 🛡️ Existing wallet and backup formats stay unchanged. Back up PQ keys separately. Smart accounts are experimental and unaudited.
+
+### Release Metadata
+
+- `package.json`: `6.0.38`
+- `package-lock.json`: `6.0.38`
+- Android `versionName`: `6.0.38`
+- Android `versionCode`: `136`
+
 ## [6.0.37] - 2026-12-24
 
 ### Release Notes

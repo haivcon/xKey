@@ -4,7 +4,8 @@ import https from 'node:https';
 let id = 1;
 const agent = new https.Agent({ keepAlive: true });
 export async function rpc(mainnet, method, params = []) {
-  if (!['eth_call', 'eth_chainId', 'eth_blockNumber'].includes(method)) throw new Error('Read only');
+  if (!['eth_call', 'eth_chainId', 'eth_blockNumber', 'eth_getCode'].includes(method))
+    throw new Error('Read only');
   const body = JSON.stringify({ jsonrpc: '2.0', method, params, id: id++ });
   for (const hostname of mainnet
     ? ['rpc.xlayer.tech', 'xlayerrpc.okx.com', 'rpc.xlayer.tech']

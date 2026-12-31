@@ -8,6 +8,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores([
     'dist',
+    'companion/dist',
     'playwright-report',
     'test-results',
     'android/app/build',

@@ -1,4 +1,4 @@
-📖 Find the new xKey Handbook in Settings → Info, with 16 offline guides in 15 languages.
-🔎 Search articles, bookmark useful topics and open help directly from wallet, security and backup screens.
-🔑 Learn how to verify .xKey backups, save separate V5 post-quantum keys and review X Layer transfers.
-🔒 Auto-lock stays active while you read. Existing wallets and backup formats are unchanged.
+🔐 Sign X Layer transactions offline with ML-DSA-65 or SLH-DSA-SHA2-128s.
+📱 Pair with Companion via animated QR. The built-in Mainnet Factory checks account addresses before creation.
+🔄 Rotate keys with dual confirmation and revoke ERC-1271 signatures independently.
+🛡️ Existing wallet and backup formats stay unchanged. Back up PQ keys separately. Smart accounts are experimental and unaudited.

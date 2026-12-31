@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { PQFrames } from './qr/PQFrames';
+import { PQCold } from './PQCold';
+import type { Sync } from '../features/pq/v2';
 import { Preferences } from '@capacitor/preferences';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useT } from '../contexts/LanguageContext';
@@ -11,7 +13,6 @@ import {
   check,
   fingerprint,
   MAX_FILE,
-  qrParts,
   schemes,
   MAINNET,
   TESTNET,
@@ -55,12 +56,12 @@ export default function XLayerPQ({
   const [signature, setSignature] = useState<File>();
   const [trusted, setTrusted] = useState('');
   const [validFile, setValidFile] = useState(false);
-  const [chain, setChain] = useState<Chain>(TESTNET);
+  const [chain, setChain] = useState<Chain>(MAINNET);
   const [transfer, setTransfer] = useState(blank);
   const [review, setReview] = useState<{ transfer: Transfer; digest: string }>();
   const [packetChain, setPacketChain] = useState<Chain>();
   const [packet, setPacket] = useState('');
-  const [index, setIndex] = useState(0);
+
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const session = useRef<AbortController | null>(null);
@@ -80,15 +81,26 @@ export default function XLayerPQ({
     };
   }, [decoy, vault]);
 
-  const run = async (op: Job['op'], key = selected) => {
+  const run = async (
+    op: Job['op'],
+    key = selected,
+    signed?: { request: Sync; digest: string; next?: string }
+  ) => {
     const signal = session.current!.signal;
     if (busy || signal.aborted) return;
     setBusy(true);
     setValidFile(false);
     setStatus('');
     setPacket('');
-    setIndex(0);
+
     try {
+      if (
+        op === 'execute' &&
+        chain === MAINNET &&
+        (!(await ask(t('companion.risk'), { danger: true, confirmText: t('companion.sign') })) ||
+          signal.aborted)
+      )
+        return;
       if (op === 'transfer' && chain === MAINNET) {
         if (!(await ask(t('pq.main'), { danger: true, confirmText: t('pq.transfer') })) || signal.aborted)
           return;
@@ -96,7 +108,7 @@ export default function XLayerPQ({
       if (op !== 'open' && op !== 'verify') {
         const allowed = await requireSensitiveAction({
           action: op === 'backup' ? 'backup.export' : `pq.${op}`,
-          reason: t('pq.' + op),
+          reason: t(op === 'execute' ? 'companion.sign' : 'pq.' + op),
         });
         if (!allowed || signal.aborted) return;
       }
@@ -116,7 +128,20 @@ export default function XLayerPQ({
         job = { ...base, op, file: await file.text(), expected: expected.trim(), password };
       } else {
         const sealed = await readKey(decoy, key);
-        if (op === 'transfer') {
+        if (op === 'execute') {
+          check(signed);
+          if (signed.request.action.kind === 'rotate')
+            check(signed.next && signed.next !== key && keys.includes(signed.next));
+          job = {
+            ...base,
+            op,
+            sealed,
+            chainId: chain,
+            nextSealed: signed.next ? await readKey(decoy, signed.next) : undefined,
+            request: signed.request,
+            approvedDigest: signed.digest,
+          };
+        } else if (op === 'transfer') {
           check(review);
           job = {
             ...base,
@@ -161,7 +186,7 @@ export default function XLayerPQ({
         signal.throwIfAborted();
         setKeys((items) => Array.from(new Set([...items, key])));
         setTransfer(blank);
-        setChain(TESTNET);
+        setChain(MAINNET);
       } else if (op !== 'open') {
         check(identity && fingerprint(result.identity) === fingerprint(identity));
       }
@@ -180,10 +205,10 @@ export default function XLayerPQ({
       setIdentity(result.identity);
       setSelected(key);
       setPacket(result.packet || '');
-      setPacketChain(op === 'transfer' ? chain : undefined);
+      setPacketChain(op === 'transfer' || op === 'execute' ? chain : undefined);
       if (op === 'transfer') {
         setTransfer(blank);
-        setChain(TESTNET);
+        setChain(MAINNET);
       }
       setStatus(
         {
@@ -193,6 +218,7 @@ export default function XLayerPQ({
           create: 'created',
           restore: 'restored',
           transfer: '',
+          execute: '',
           open: '',
         }[op]
       );
@@ -208,7 +234,6 @@ export default function XLayerPQ({
     }
   };
 
-  const frames = packet ? qrParts(packet) : [];
   return (
     <fieldset
       disabled={busy}
@@ -241,11 +266,12 @@ export default function XLayerPQ({
           value={selected}
           aria-label={t('pq.choose')}
           onChange={(e) => {
+            setPacket('');
             setIdentity(undefined);
             setSelected('');
             setReview(undefined);
             setTransfer(blank);
-            setChain(TESTNET);
+            setChain(MAINNET);
             void run('open', e.target.value);
           }}
         >
@@ -283,6 +309,18 @@ export default function XLayerPQ({
             </button>
           </div>
         </div>
+      )}
+      {identity && (
+        <PQCold
+          key={selected + chain}
+          identity={identity}
+          chain={chain}
+          field={field}
+          vault={vault}
+          decoy={decoy}
+          choices={keys.filter((k) => k !== selected)}
+          sign={(request, digest, next) => run('execute', selected, { request, digest, next })}
+        />
       )}
       <details className="space-y-2">
         <summary>{t('pq.files')}</summary>
@@ -483,25 +521,15 @@ export default function XLayerPQ({
         <div className="space-y-2">
           {packetChain && (
             <p className="font-semibold">
-              {t('pq.transfer')} · {t(packetChain === MAINNET ? 'pq.mainnet' : 'pq.testnet')}
+              {t(packet.includes('xkey-exec-v2') ? 'companion.sign' : 'pq.transfer')} ·{' '}
+              {t(packetChain === MAINNET ? 'pq.mainnet' : 'pq.testnet')}
             </p>
           )}
-          <Notice variant="warning">{t('pq.share')}</Notice>
-          <QRCodeSVG className="mx-auto h-auto max-w-full" value={frames[index]} size={300} marginSize={4} />
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button className={button} disabled={!index} onClick={() => setIndex(index - 1)}>
-              {t('pq.prev')}
-            </button>
-            <span>
-              {index + 1} / {frames.length}
-            </span>
-            <button
-              className={button}
-              disabled={index === frames.length - 1}
-              onClick={() => setIndex(index + 1)}
-            >
-              {t('pq.next')}
-            </button>
+          <Notice variant="warning">
+            {t(packet.includes('xkey-exec-v2') ? 'companion.warning' : 'pq.share')}
+          </Notice>
+          <PQFrames text={packet} t={t} />
+          <div>
             <button
               className={button}
               onClick={() =>

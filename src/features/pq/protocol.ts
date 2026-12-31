@@ -63,7 +63,7 @@ export function verificationData(key: Identity, message: Uint8Array, signature: 
 export function transferDetails(
   key: Identity,
   input: Transfer,
-  chain: Chain = TESTNET,
+  chain: Chain = MAINNET,
   now = Math.floor(Date.now() / 1000)
 ) {
   check(chain === TESTNET || chain === MAINNET);

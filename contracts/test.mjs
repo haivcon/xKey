@@ -1,8 +1,7 @@
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { getBytes, concat, hexlify } from 'ethers';
+import { getBytes, hexlify, toBeHex, id } from 'ethers';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 import {
@@ -17,31 +16,16 @@ import {
 import { processJob } from '../src/features/pq/engine.ts';
 
 const require = createRequire(import.meta.url);
-const solc = require('solc');
+// Preserve only the deployed V1 runtime template for compatibility tests.
+const legacy = require('../src/features/pq/legacy-runtime.json');
+assert.equal(
+  id(JSON.stringify(legacy)),
+  '0xca91e3f5b7a87e86f284727e5a831743109626fb6c7c55513174097ea59164ac'
+);
 const { createBlock } = require('@ethereumjs/block');
 const { createVM } = require('@ethereumjs/vm');
 const { createCustomCommon, Mainnet } = require('@ethereumjs/common');
 const { createAddressFromString } = require('@ethereumjs/util');
-const content = readFileSync(new URL('./XKeyAccount.sol', import.meta.url), 'utf8');
-const result = JSON.parse(
-  solc.compile(
-    JSON.stringify({
-      language: 'Solidity',
-      sources: { 'account.sol': { content } },
-      settings: {
-        evmVersion: 'paris',
-        optimizer: { enabled: true, runs: 200 },
-        outputSelection: { '*': { '*': ['evm.bytecode.object'] } },
-      },
-    })
-  )
-);
-assert.equal(result.errors?.length || 0, 0, JSON.stringify(result.errors));
-const code = '0x' + result.contracts['account.sol'].XKeyAccount.evm.bytecode.object;
-if (process.argv.includes('--bytecode')) {
-  console.log(code);
-  process.exit(0);
-}
 for (const chainId of [TESTNET, MAINNET])
   for (const scheme of schemes) {
     const common = createCustomCommon({ chainId }, Mainnet, { hardfork: 'cancun' });
@@ -66,16 +50,15 @@ for (const chainId of [TESTNET, MAINNET])
     });
     const base = { vault: randomBytes(32).toString('hex'), decoy: false };
     const { identity, sealed } = await processJob({ ...base, op: 'create', scheme });
-    const args = accountAbi.encodeDeploy([chainId, schemes.indexOf(scheme), fingerprint(identity)]);
     const now = Math.floor(Date.now() / 1000);
     const at = (timestamp) => createBlock({ header: { timestamp: BigInt(timestamp) } }, { common });
     const call = (opts) => vm.evm.runCall({ gasLimit: 3000000n, block: at(now), ...opts });
     const otherChain = chainId === TESTNET ? MAINNET : TESTNET;
-    const wrongArgs = accountAbi.encodeDeploy([otherChain, schemes.indexOf(scheme), fingerprint(identity)]);
-    assert((await call({ data: getBytes(concat([code, wrongArgs])) })).execResult.exceptionError);
-    const deployed = await call({ data: getBytes(concat([code, args])) });
-    assert.equal(deployed.execResult.exceptionError, undefined);
-    const to = deployed.createdAddress;
+    const to = createAddressFromString('0x' + '1'.repeat(40));
+    const runtime = getBytes('0x' + legacy.code);
+    for (const offset of legacy.scheme) runtime.set(getBytes(toBeHex(schemes.indexOf(scheme), 32)), offset);
+    for (const offset of legacy.keyHash) runtime.set(getBytes(fingerprint(identity)), offset);
+    await vm.stateManager.putCode(to, runtime);
     await call({ to, value: 100n, skipBalance: true });
     const transfer = {
       account: to.toString(),
@@ -147,5 +130,5 @@ for (const chainId of [TESTNET, MAINNET])
     assert.equal((await call({ to, data })).execResult.exceptionError, undefined);
     assert((await call({ to, data })).execResult.exceptionError);
     assert.equal((await vm.stateManager.getAccount(createAddressFromString(transfer.recipient))).balance, 7n);
-    console.log(chainId, scheme, 'local deployment, transfer, nonce, expiry and replay checks passed');
+    console.log(chainId, scheme, 'legacy runtime, transfer, nonce, expiry and replay checks passed');
   }

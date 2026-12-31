@@ -59,6 +59,8 @@ jobs:
         run: |
           npm ci --prefix contracts --ignore-scripts
           node --import tsx contracts/test.mjs
+          npm run test:v2
+          npm run build:companion
 
       - name: 🛡️ Audit production dependencies
         run: npm audit --omit=dev --audit-level=high

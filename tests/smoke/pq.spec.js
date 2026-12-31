@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { AbiCoder, getCreate2Address, keccak256, concat, ZeroHash } from 'ethers';
 import { createPortableBackupText } from '../../src/utils/backup/backupCrypto.ts';
 import { Buffer } from 'node:buffer';
 import { test, expect } from '@playwright/test';
@@ -5,6 +7,16 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import process from 'node:process';
 import { enterPin, openGenerate, pinScreen, setupSecurityApp } from './fixtures/security-app.js';
+
+// Compute the Mainnet expectation independently of the UI, using its bundled init code.
+const mainnetFactory = '0x6f5e694251A6239249Cf23a23856b43703c40000';
+function expectedAccount(keyHash) {
+  const { account } = JSON.parse(
+    readFileSync(new URL('../../src/features/pq/bytecode.json', import.meta.url), 'utf8')
+  );
+  const args = AbiCoder.defaultAbiCoder().encode(['uint256', 'uint8', 'bytes32'], [196, 0, keyHash]);
+  return getCreate2Address(mainnetFactory, ZeroHash, keccak256(concat([account.creation, args])));
+}
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 for (const theme of ['light', 'dark']) {
@@ -24,8 +36,11 @@ for (const theme of ['light', 'dark']) {
     await expect(panel.getByText('Save public key')).toBeVisible({ timeout: 30000 });
     await panel.getByText('Sign a test and verify locally').click();
     await expect(panel.getByText('Test signature verified locally')).toBeVisible({ timeout: 30000 });
+    await panel.getByText('Pause', { exact: true }).click();
+    const position = panel.getByText(/^\d+ \/ \d+$/);
+    const before = await position.innerText();
     await panel.getByText('Next', { exact: true }).click();
-    await expect(panel.getByText(/^2 \/ /)).toBeVisible();
+    await expect(position).not.toHaveText(before);
     expect(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   });
 }
@@ -125,14 +140,14 @@ test('locking terminates the active PQ worker and clears approval state', async 
   );
 });
 
-test('offline OKB signing defaults to testnet and asks again for mainnet', async ({ page }) => {
+test('offline OKB signing defaults to mainnet and asks again for mainnet', async ({ page }) => {
   test.setTimeout(90000);
   const panel = await pqPanel(page);
   await panel.getByText('Generate and test a key').click();
   const transfer = panel.locator('details').filter({ hasText: 'Sign OKB transfer' });
   await transfer.locator('summary').click();
   const network = transfer.getByRole('combobox');
-  await expect(network).toHaveValue('1952');
+  await expect(network).toHaveValue('196');
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
   for (const chain of [1952, 196]) {
@@ -161,7 +176,7 @@ test('offline OKB signing defaults to testnet and asks again for mainnet', async
     expect(packet.chainId).toBe(chain);
     expect(packet.to).toBe('0x' + '1'.repeat(40));
     await file.delete();
-    await expect(network).toHaveValue('1952');
+    await expect(network).toHaveValue('196');
   }
 });
 
@@ -267,4 +282,129 @@ test('existing encrypted wallets survive PQ use and a restart', async ({ page })
   expect(await walletSnapshot()).toEqual(before);
   await reload();
   expect(await walletSnapshot()).toEqual(before);
+});
+
+test('V2 status cannot authorize an action and mainnet requires offline approval', async ({ page }) => {
+  test.setTimeout(90000);
+  const panel = await pqPanel(page);
+  await panel.getByText('Generate and test a key').click();
+  await expect(panel.getByText('Save public key').first()).toBeVisible({ timeout: 30000 });
+  const keyHash = (await panel.locator('p[dir="ltr"]').first().innerText()).split(' · ')[1];
+  await panel.locator('summary').filter({ hasText: 'V2' }).click();
+  if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
+    await page.context().setOffline(true);
+  const base = {
+    type: 'xkey-sync-v1',
+    chainId: 196,
+    keyHash,
+    scheme: 0,
+    account: expectedAccount(keyHash),
+    balance: '250000000000000000',
+    deployed: true,
+    cached: false,
+    relay: '0x' + '3'.repeat(40),
+    nonce: '1',
+    epoch: '0',
+    messageNonce: '0',
+    deadline: String(Math.floor(Date.now() / 1000) + 900),
+  };
+  const read = async (request) => {
+    await panel.getByLabel('Public packet').fill(JSON.stringify(request));
+    await panel.getByText('Read state').click();
+  };
+  await read({ ...base, relay: '0x' + '0'.repeat(40), action: { kind: 'status' } });
+  await expect(panel.getByText('Deployed', { exact: true })).toBeVisible();
+  const sign = panel.getByRole('button', { name: 'Sign offline' });
+  await expect(sign).toHaveCount(0);
+  const rotated = { ...base, epoch: '1', messageNonce: '2', action: { kind: 'revokeMessages' } };
+  const other = { ...rotated, keyHash: '0x' + 'a'.repeat(64) };
+  await read({ ...other, relay: '0x' + '0'.repeat(40), action: { kind: 'status' } });
+  await expect(panel.getByText(/selected key does not match/)).toBeVisible();
+  await expect(sign).toHaveCount(0);
+  await read(other);
+  await expect(sign).toHaveCount(0);
+  await read({ ...rotated, messageNonce: undefined });
+  await expect(sign).toHaveCount(0);
+  await read(rotated);
+  await expect(panel.getByText('Revoke all ERC-1271 signatures')).toBeVisible();
+  await expect(panel.getByText('2 → 3')).toBeVisible();
+  await panel.getByRole('checkbox').check();
+  await expect(sign).toBeDisabled();
+  await panel.getByLabel(/Confirm the original account/).fill(rotated.account);
+  await panel.getByRole('checkbox').check();
+  await expect(sign).toBeEnabled();
+  const req = {
+    ...base,
+    action: { kind: 'execute', calls: [{ target: '0x' + '2'.repeat(40), value: '1', data: '0x' }] },
+  };
+  await read({ ...req, chainId: 1952 });
+  await expect(sign).toHaveCount(0);
+  await read(req);
+  await expect(sign).toBeDisabled();
+  await panel.getByRole('checkbox').check();
+  await sign.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign offline' }).click();
+  const download = page.waitForEvent('download');
+  await panel.getByText('Save packet').click();
+  const file = await download;
+  const { readFile } = await import('node:fs/promises');
+  const packet = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(packet.type).toBe('xkey-exec-v2');
+  expect(packet.request).toEqual(req);
+  expect(packet.signature.length).toBe(2 + 3309 * 2);
+  await file.delete();
+});
+
+test('V2 replacement selected only on the offline signer and signed by both keys', async ({ page }) => {
+  test.setTimeout(90000);
+  const panel = await pqPanel(page);
+  if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
+    await page.context().setOffline(true);
+  const create = panel.getByText('Generate and test a key');
+  await create.click();
+  const fp = panel.locator('p[dir="ltr"]').first();
+  const replacement = (await fp.innerText()).split(' · ')[1];
+  await create.click();
+  await expect(fp).not.toContainText(replacement, { timeout: 15000 });
+  const keyHash = (await fp.innerText()).split(' · ')[1];
+  await panel.locator('summary').filter({ hasText: 'V2' }).click();
+  const request = {
+    type: 'xkey-sync-v1',
+    chainId: 196,
+    account: expectedAccount(keyHash),
+    scheme: 0,
+    keyHash,
+    relay: '0x' + '3'.repeat(40),
+    epoch: '0',
+    messageNonce: '0',
+    nonce: '0',
+    balance: '0',
+    cached: false,
+    deployed: true,
+    deadline: String(Math.floor(Date.now() / 1000) + 900),
+  };
+  async function read(action) {
+    await panel.getByLabel('Public packet').fill(JSON.stringify({ ...request, action }));
+    await panel.getByText('Read state').click();
+  }
+  const sign = panel.getByRole('button', { name: 'Sign offline' });
+  await read({ kind: 'rotate', scheme: 0, keyHash: replacement });
+  await expect(sign).toHaveCount(0);
+  await read({ kind: 'prepareRotation' });
+  await expect(sign).toBeDisabled();
+  await panel.getByRole('combobox', { name: /New key fingerprint/ }).selectOption({ index: 1 });
+  await expect(panel.getByText(replacement, { exact: true })).toBeVisible();
+  await panel.getByRole('checkbox').check();
+  await sign.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign offline' }).click();
+  const download = page.waitForEvent('download');
+  await panel.getByText('Save packet').click();
+  const file = await download;
+  const { readFile } = await import('node:fs/promises');
+  const packet = JSON.parse(await readFile(await file.path(), 'utf8'));
+  await file.delete();
+  expect(packet.request.action).toEqual({ kind: 'rotate', scheme: 0, keyHash: replacement });
+  expect(packet.acceptance.length).toEqual(6620);
+  expect(packet.signature.length).toEqual(6620);
+  expect(packet.nextPk.length).toEqual(3906);
 });
