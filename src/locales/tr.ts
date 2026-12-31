@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "İşlem tutarı",
+    "sender": "Gas ücretini ödeyen",
+    "title": "İşlem makbuzu",
+    "success": "Onaylandı",
+    "pending": "Makbuz bekleniyor",
+    "failed": "İşlem başarısız",
+    "error": "Makbuz doğrulanamadı",
+    "block": "Blok",
+    "fee": "Ağ ücreti",
+    "hash": "İşlem özeti (hash)",
+    "to": "Hedef"
+  },
   "activation": {
     "key": "Anahtar",
     "address": "Adres",

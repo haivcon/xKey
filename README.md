@@ -53,17 +53,33 @@ xKey v6.0.39 is the current synchronized web and Android release. This release u
 
 ---
 
+## Self-host X Layer Companion
+
+[English guide](companion/README.md) · [Hướng dẫn tiếng Việt](companion/README.vi.md) · [Source](src/companion/) · [Live Companion](https://xkey.xlayer.my/companion/)
+
+Build the online interface independently with Node.js 22 from the repository root.
+
+```bash
+npm ci
+npm run build:companion
+npm run preview:companion
+```
+
+Open the printed local URL under `/companion/`. The static files are in `companion/dist/`. The Companion build requires no wallet secrets or release signing keys. Keep the signer on a separate offline device.
+
 ## Project Structure
 
 ```text
 xKey/
 ├─ android/                    Capacitor Android project and Gradle release metadata
+├─ companion/                  Online entry point, build config and hosting guides
 ├─ assets/                     Project assets
 ├─ icons/                      Icon sources
 ├─ public/                     Static web assets
 ├─ scripts/                    Maintenance and audit scripts
 ├─ src/
 │  ├─ app/                     App constants and shared app-level contracts
+│  ├─ companion/               Mainnet UI, RPC client and transaction receipts
 │  ├─ components/              Feature and reusable React UI components
 │  │  ├─ auth/                 Unlock, onboarding, and auth error screens
 │  │  ├─ backup/               Backup export/import UI

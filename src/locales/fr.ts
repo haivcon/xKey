@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Montant de la transaction",
+    "sender": "Payeur des frais",
+    "title": "Reçu de transaction",
+    "success": "Confirmée",
+    "pending": "En attente du reçu",
+    "failed": "Transaction échouée",
+    "error": "Vérification du reçu impossible",
+    "block": "Bloc",
+    "fee": "Frais de réseau",
+    "hash": "Hash de transaction",
+    "to": "Destination"
+  },
   "activation": {
     "key": "Clé",
     "address": "Adresse",

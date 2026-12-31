@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Transaktionswert",
+    "sender": "Gebührenzahler",
+    "title": "Transaktionsbeleg",
+    "success": "Bestätigt",
+    "pending": "Beleg ausstehend",
+    "failed": "Transaktion fehlgeschlagen",
+    "error": "Beleg nicht überprüfbar",
+    "block": "Block",
+    "fee": "Netzwerkgebühr",
+    "hash": "Transaktionshash",
+    "to": "Zieladresse"
+  },
   "activation": {
     "key": "Schlüssel",
     "address": "Adresse",

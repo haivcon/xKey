@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Nilai transaksi",
+    "sender": "Pembayar gas",
+    "title": "Bukti transaksi",
+    "success": "Terkonfirmasi",
+    "pending": "Menunggu bukti",
+    "failed": "Transaksi gagal",
+    "error": "Bukti tidak dapat diverifikasi",
+    "block": "Blok",
+    "fee": "Biaya jaringan",
+    "hash": "Hash transaksi",
+    "to": "Tujuan"
+  },
   "activation": {
     "key": "Kunci",
     "address": "Alamat",

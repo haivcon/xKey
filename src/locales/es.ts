@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Valor de la transacción",
+    "sender": "Responsable de la comisión",
+    "title": "Recibo de transacción",
+    "success": "Confirmada",
+    "pending": "Esperando recibo",
+    "failed": "Transacción fallida",
+    "error": "No se pudo verificar el recibo",
+    "block": "Bloque",
+    "fee": "Comisión de red",
+    "hash": "Hash de transacción",
+    "to": "Destino"
+  },
   "activation": {
     "key": "Clave",
     "address": "Dirección",

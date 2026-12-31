@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Valor da transação",
+    "sender": "Pagador da taxa",
+    "title": "Comprovante da transação",
+    "success": "Confirmada",
+    "pending": "Aguardando comprovante",
+    "failed": "Transação falhou",
+    "error": "Não foi possível verificar o comprovante",
+    "block": "Bloco",
+    "fee": "Taxa de rede",
+    "hash": "Hash da transação",
+    "to": "Destino"
+  },
   "activation": {
     "key": "Chave",
     "address": "Endereço",

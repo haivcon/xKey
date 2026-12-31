@@ -70,6 +70,7 @@ export async function rpc(method: string, params: unknown[] = []) {
       'eth_getBalance',
       'eth_blockNumber',
       'eth_getTransactionReceipt',
+      'eth_getTransactionByHash',
       'eth_chainId',
       'eth_estimateGas',
     ].includes(method)

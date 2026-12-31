@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "거래 금액",
+    "sender": "가스비 지불자",
+    "title": "거래 영수증",
+    "success": "확인 완료",
+    "pending": "영수증 대기 중",
+    "failed": "거래 실패",
+    "error": "영수증 확인 불가",
+    "block": "블록",
+    "fee": "네트워크 수수료",
+    "hash": "거래 해시",
+    "to": "대상 주소"
+  },
   "activation": {
     "key": "키",
     "address": "주소",

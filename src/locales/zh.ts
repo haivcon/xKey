@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "交易金额",
+    "sender": "手续费支付方",
+    "title": "交易回执",
+    "success": "已确认",
+    "pending": "等待回执",
+    "failed": "交易失败",
+    "error": "无法验证回执",
+    "block": "区块",
+    "fee": "网络费",
+    "hash": "交易哈希",
+    "to": "目标地址"
+  },
   "activation": {
     "key": "密钥",
     "address": "地址",

@@ -13,11 +13,11 @@ import {
   ArrowRightLeft,
   QrCode,
   LockKeyhole,
-  ArrowUpRight,
+
   Sun,
   Moon,
 } from 'lucide-react';
-import { formatEther, isHexString, parseEther, parseUnits } from 'ethers';
+import { keccak256, formatEther, isHexString, parseEther, parseUnits } from 'ethers';
 import { LANGUAGES, defaultLocale, isSupportedLanguage, loadLocale, type LocaleValue } from '../locales';
 import type { TranslationFn } from '../contexts/LanguageContext';
 import { PQScan, PQFrames, control } from '../components/qr/PQFrames';
@@ -49,11 +49,13 @@ import {
   deployment,
   submit,
   demo,
-  explorer,
-  rpc,
+
 } from './network';
 import { Choice, Guide, Upload } from './Controls';
+import { ReceiptCard } from './ReceiptCard';
+import type { Submission } from './receipt';
 import './site.css';
+const receiptHash = new URLSearchParams(location.search).get('tx');
 
 const field =
   'block mt-1 w-full rounded-lg border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 px-3 py-2 text-base font-normal text-surface-900 dark:text-surface-100';
@@ -144,7 +146,7 @@ function App() {
       if (active) setLocale(l);
     });
     remember('language', lang);
-    if (isSupportedLanguage(location.hash.slice(1))) history.replaceState(null, '', location.pathname);
+    if (isSupportedLanguage(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     return () => {
@@ -182,7 +184,7 @@ function App() {
   const [keyHash, setKey] = useState('');
   const [status, setStatus] = useState('');
   const [pendingAccount, setPendingAccount] = useState('');
-  const [tx, setTx] = useState('');
+  const [tx, setTx] = useState<Submission>();
   const [busy, wait] = useState(false);
   const [state, setState] = useState<Awaited<ReturnType<typeof read>>>();
   const [request, setRequest] = useState<Sync>();
@@ -277,7 +279,8 @@ function App() {
   }
   async function send(transaction: Parameters<typeof submit>[0], refresh = '') {
     check(wallet);
-    setTx(await submit(transaction, wallet));
+    const hash = await submit(transaction, wallet);
+    setTx({hash,sender:wallet,target:transaction.to,inputHash:keccak256(transaction.data)});
     setPendingAccount(refresh);
   }
   function call(): Call {
@@ -402,7 +405,7 @@ function App() {
             >
               {dark ? <Sun size={19} /> : <Moon size={19} />}
             </button>
-            <button
+            {!receiptHash && <button
               className={primary + ' wallet'}
               disabled={busy}
               title={wallet}
@@ -410,9 +413,10 @@ function App() {
             >
               <Wallet size={18} />
               {wallet ? wallet.slice(0, 6) + '…' + wallet.slice(-4) : t('companion.connect')}
-            </button>
+            </button>}
           </div>
         </header>
+        {receiptHash ? (isHexString(receiptHash,32) ? <ReceiptCard hash={receiptHash} t={t}/> : <Info>{t('slip.error')}</Info>) : <>
         <div className="intro">
           <div>
             <div className="network">
@@ -459,44 +463,19 @@ function App() {
             }
           />
         )}
-        {tx && (
-          <Info>
-            <a className="underline" href={explorer(tx)} target="_blank" rel="noreferrer">
-              {tx}
-              <ArrowUpRight size={16} className="inline" />
-            </a>
-            <button
-              className={control}
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const receipt = await rpc('eth_getTransactionReceipt', [tx]);
-                  if (!receipt) {
-                    setStatus(t('companion.receipt') + ' …');
-                    return;
-                  }
-                  check(receipt.transactionHash === tx && receipt.status === '0x1');
-
-                  if (pendingAccount) {
-                    const current = await read(pendingAccount);
-                    check(current.deployed);
-                    changeTab(1);
-                    setProof('');
-                    setAccount(pendingAccount);
-                    setState(current);
-                    setRequest(
-                      fromState(pendingAccount, { kind: 'status' }, current.scheme, current.keyHash, current)
-                    );
-                    setPendingAccount('');
-                  }
-                  setStatus('✓ ' + t('companion.receipt') + ' #' + BigInt(receipt.blockNumber));
-                })
-              }
-            >
-              {t('companion.receipt')}
-            </button>
-          </Info>
-        )}
+        {tx && <ReceiptCard key={tx.hash} expected={tx} hash={tx.hash} t={t} busy={busy}
+          onSync={pendingAccount ? (receipt) => run(async()=>{
+            const current = await read(pendingAccount);
+            check(current.deployed && (!receipt.created || receipt.created.account === pendingAccount));
+            const snapshot=fromState(pendingAccount,{kind:'status'},current.scheme,current.keyHash,current);
+            changeTab(1);
+            setProof('');
+            setAccount(pendingAccount);
+            setState(current);
+            setRequest(snapshot);
+            setPendingAccount('');
+            setStatus('✓ ' + t('slip.success') + ' #' + receipt.block);
+          }) : undefined}/>}
         <div role="status" className="feedback">
           {busy ? '…' : status}
         </div>
@@ -983,6 +962,8 @@ function App() {
             </>
           )}
         </fieldset>
+        </>}
+        {receiptHash && <a className="brand" href="/companion/"><ArrowRightLeft size={16}/>{t('companion.title')}</a>}
         <footer className="flex flex-wrap justify-between gap-3 border-t border-surface-300 pt-4 text-sm dark:border-surface-700">
           <a href="/">{t('common.back')} · xKey</a>
           <a href="https://web3.okx.com/explorer/xlayer" target="_blank" rel="noreferrer">

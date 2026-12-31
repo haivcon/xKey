@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Transaction value",
+    "sender": "Gas payer",
+    "title": "Transaction receipt",
+    "success": "Confirmed",
+    "pending": "Awaiting receipt",
+    "failed": "Transaction failed",
+    "error": "Unable to verify receipt",
+    "block": "Block",
+    "fee": "Network fee",
+    "hash": "Transaction hash",
+    "to": "Destination"
+  },
   "activation": {
     "key": "Key",
     "address": "Address",

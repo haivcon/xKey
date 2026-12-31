@@ -54,13 +54,30 @@ try {
         },
       };
     }, hash);
+    const blockHash = '0x' + '8'.repeat(64);
+    const mined = { from: '0x' + '1'.repeat(40), to: mainnetFactory, blockNumber: '0x10', blockHash };
     function rpc({ method, params }) {
+      if (method === 'eth_getTransactionByHash')
+        return {
+          ...mined,
+          hash,
+          chainId: '0xc4',
+          input: factory.encodeFunctionData('create', [index, key, ZeroHash, JSON.parse(packet).data]),
+          value: '0x0',
+        };
       if (method === 'eth_chainId') return '0xc4';
       if (method === 'eth_blockNumber') return '0x10';
       if (method === 'eth_getBalance') return '0x0';
       if (method === 'eth_getTransactionReceipt') {
         deployed = true;
-        return { transactionHash: hash, status: '0x1', blockNumber: '0x10' };
+        return {
+          ...mined,
+          transactionHash: hash,
+          status: '0x1',
+          gasUsed: '0x1',
+          effectiveGasPrice: '0x10',
+          logs: [],
+        };
       }
       if (method === 'eth_getCode')
         return params[0].toLowerCase() === mainnetFactory.toLowerCase()
@@ -124,7 +141,7 @@ try {
     assert.equal(await page.evaluate(() => window.sent.length), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await activate.click();
-    const receipt = page.getByRole('button', { name: 'Check receipt' });
+    const receipt = page.locator('.tx-slip').getByRole('button', { name: 'Sync wallet status' });
     await expect(receipt).toBeVisible();
     const sent = await page.evaluate(() => window.sent);
     assert.equal(sent.length, 1);

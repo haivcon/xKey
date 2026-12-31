@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "Giá trị giao dịch",
+    "sender": "Ví trả phí",
+    "title": "Biên nhận giao dịch",
+    "success": "Thành công",
+    "pending": "Đang chờ biên nhận",
+    "failed": "Giao dịch thất bại",
+    "error": "Không thể xác minh biên nhận",
+    "block": "Khối",
+    "fee": "Phí mạng",
+    "hash": "Mã giao dịch",
+    "to": "Địa chỉ đích"
+  },
   "activation": {
     "key": "Khóa",
     "address": "Địa chỉ",

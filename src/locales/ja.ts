@@ -1,4 +1,17 @@
 export default {
+  "slip": {
+    "value": "取引額",
+    "sender": "ガス代支払者",
+    "title": "取引明細",
+    "success": "確認済み",
+    "pending": "確認待ち",
+    "failed": "取引失敗",
+    "error": "明細を確認できません",
+    "block": "ブロック",
+    "fee": "ネットワーク手数料",
+    "hash": "取引ハッシュ",
+    "to": "送信先"
+  },
   "activation": {
     "key": "鍵",
     "address": "アドレス",
