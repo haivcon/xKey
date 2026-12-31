@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useRef } from 'react';
+﻿import { CompanionLink } from '../CompanionLink';
+import { useState, useEffect, useRef } from 'react';
 import { Preferences } from '@capacitor/preferences';
 import { Delete, Lock, ShieldCheck, TimerReset } from 'lucide-react';
 import { hapticTap } from '../../utils/haptics';
@@ -212,6 +213,7 @@ export default function PinLockScreen({ onSuccess, onSelfDestruct }: PinLockScre
 
   return (
     <div className="min-h-screen bg-surface-950 flex flex-col items-center justify-center px-6 select-none">
+      <div className="mb-4 flex justify-center empty:hidden"><CompanionLink /></div>
       {/* Logo */}
       <img src="/logo.png" alt="xKey" className="w-14 h-14 rounded-xl mb-4 logo-animated" />
 

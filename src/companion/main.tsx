@@ -7,6 +7,12 @@ import {
   Send,
   Wallet,
   ShieldCheck,
+  Languages,
+  KeyRound,
+  Fingerprint,
+  ArrowRightLeft,
+  QrCode,
+  LockKeyhole,
   ArrowUpRight,
   Sun,
   Moon,
@@ -15,6 +21,7 @@ import { formatEther, isHexString, parseEther, parseUnits } from 'ethers';
 import { LANGUAGES, defaultLocale, isSupportedLanguage, loadLocale, type LocaleValue } from '../locales';
 import type { TranslationFn } from '../contexts/LanguageContext';
 import { PQScan, PQFrames, control } from '../components/qr/PQFrames';
+import { ActivationSteps } from '../components/ActivationSteps';
 import { PQReview } from '../components/PQReview';
 import { check, schemes, fingerprint, MAINNET, MAX_FILE } from '../features/pq/protocol';
 import {
@@ -45,17 +52,59 @@ import {
   explorer,
   rpc,
 } from './network';
+import { Choice, Guide, Upload } from './Controls';
 import './site.css';
 
 const field =
   'block mt-1 w-full rounded-lg border border-surface-300 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 px-3 py-2 text-base font-normal text-surface-900 dark:text-surface-100';
 const primary =
-  'rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-500 disabled:opacity-50';
+  'primary rounded-lg bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-500 disabled:opacity-50';
 const panel =
-  'space-y-4 rounded-xl border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 p-4 sm:p-6';
-const tabs = ['companion.create', 'companion.calls', 'companion.verify', 'Sandbox'] as const;
+  'card space-y-4 rounded-xl border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-900 p-4 sm:p-6';
+const tabs = ['activation.activate', 'companion.prepare', 'companion.verify', 'companion.sandbox'] as const;
 const icons = [Wallet, ScanLine, Send, FlaskConical];
-const fallback = navigator.language.split('-')[0];
+const readPreference = (key: string) => {
+  try {
+    return localStorage.getItem('xkey-companion.' + key);
+  } catch {
+    return null;
+  }
+};
+function remember(key: string, v: string) {
+  try {
+    localStorage.setItem('xkey-companion.' + key, v);
+  } catch {
+    /* Optional preference storage */
+  }
+}
+const requested = location.hash.slice(1);
+const fallback = isSupportedLanguage(requested)
+  ? requested
+  : readPreference('language') || navigator.language.split('-')[0];
+const operations = [
+  'OKB',
+  'transfer',
+  'ERC-721',
+  'ERC-1155',
+  'approve',
+  'mint(address)',
+  'Calldata',
+  'Uniswap V2',
+  'revokeMessages',
+  'rotate',
+  'ERC-1271',
+];
+const actionLabels: Record<string, string> = {
+  transfer: 'companion.transfer',
+  approve: 'companion.approve',
+  'mint(address)': 'companion.mint',
+  Calldata: 'companion.calldata',
+  'Uniswap V2': 'companion.swap',
+  revokeMessages: 'companion.revoke',
+  rotate: 'companion.rotationLabel',
+  'ERC-1271': 'companion.message',
+};
+
 type Reviewed = Awaited<ReturnType<typeof review>>;
 function Input({
   label,
@@ -84,7 +133,7 @@ function Input({
   );
 }
 function Info({ children }: { children: ReactNode }) {
-  return <div className="break-all rounded-xl bg-brand-500/10 p-3 text-sm leading-relaxed">{children}</div>;
+  return <div className="info">{children}</div>;
 }
 function App() {
   const [lang, language] = useState(isSupportedLanguage(fallback) ? fallback : 'en');
@@ -94,6 +143,8 @@ function App() {
     loadLocale(lang).then((l) => {
       if (active) setLocale(l);
     });
+    remember('language', lang);
+    if (isSupportedLanguage(location.hash.slice(1))) history.replaceState(null, '', location.pathname);
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     return () => {
@@ -109,10 +160,18 @@ function App() {
           locale
         ) ?? key
     );
-  const [dark, theme] = useState(true);
+  const [dark, theme] = useState(() => {
+    const saved = readPreference('theme');
+    const hint = new URLSearchParams(location.search).get('theme');
+    if (saved === 'light' || saved === 'dark') return saved === 'dark';
+    return hint === 'light' || hint === 'dark'
+      ? hint === 'dark'
+      : matchMedia('(prefers-color-scheme: dark)').matches;
+  });
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
-    document.documentElement.classList.toggle('theme-light', !dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    remember('theme', dark ? 'dark' : 'light');
   }, [dark]);
   const [tab, select] = useState(0);
   const [wallet, setWallet] = useState('');
@@ -170,26 +229,44 @@ function App() {
     setAmount('');
     setMode('OKB');
   }
-  function parsePublic(raw: string) {
+  async function refreshAccount(index: number, hash: string) {
+    const target = predict(factory, MAINNET, index, hash);
+    await deployment(index, hash);
+    const live = await read(target);
+    if (live.deployed && live.epoch === '0')
+      check(live.scheme === index && live.keyHash === hash.toLowerCase());
+    const snapshot = fromState(target, { kind: 'status' }, index, hash, live);
+    setAccount(target);
+    setRequest(snapshot);
+    setState(live);
+  }
+  async function parsePublic(raw: string) {
     reset();
     try {
       setProof('');
       check(raw.length <= MAX_FILE);
       if (JSON.parse(raw).type === 'xkey-proof-v1') {
         const key = proofKey(raw);
+        if (keyHash && (scheme !== key.scheme || keyHash.toLowerCase() !== key.keyHash)) {
+          setStatus(t('companion.otherKey'));
+          return;
+        }
         setScheme(key.scheme);
         setKey(key.keyHash);
+        await verifyProof(raw);
         setProof(raw);
-        return;
+        return refreshAccount(key.scheme, key.keyHash);
       }
       check(raw.length < 4500);
       const key = JSON.parse(raw);
       check(Object.keys(key).length === 2);
-      setKey(fingerprint(key));
-      setScheme(schemes.indexOf(key.scheme));
+      const hash = fingerprint(key);
+      const index = schemes.indexOf(key.scheme);
+      setKey(hash);
+      setScheme(index);
+      return refreshAccount(index, hash);
     } catch {
-      setKey('');
-      setStatus(t('common.error'));
+      setStatus(t('pq.error'));
     }
   }
   let predicted = '';
@@ -267,23 +344,21 @@ function App() {
     setPacket(raw);
   }
   const schemeSelect = (i: number, update: (v: number) => void) => (
-    <label className="block text-sm font-semibold">
-      {t('pq.algorithm')}
-      <select
-        className={field}
-        value={i}
-        onChange={(e) => {
-          reset();
-          update(Number(e.target.value));
-        }}
-      >
-        {schemes.map((s, j) => (
-          <option key={s} value={j}>
-            {s}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Choice
+      title={t('pq.algorithm')}
+      close={t('common.close')}
+      icon={<KeyRound size={17} />}
+      value={String(i)}
+      items={schemes.map((label, j) => ({
+        value: String(j),
+        label,
+        detail: 'NIST FIPS ' + (j === 0 ? '204' : '205'),
+      }))}
+      onPick={(v) => {
+        reset();
+        update(Number(v));
+      }}
+    />
   );
   const accountInput = (
     <Input
@@ -298,47 +373,58 @@ function App() {
   );
   const enabled = !!wallet && !busy;
   return (
-    <main className="min-h-screen bg-surface-50 text-surface-900 dark:bg-surface-950 dark:text-surface-100">
-      <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xl font-bold">
-            <ShieldCheck className="text-brand-500" />
-            xKey
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button aria-label={t('settings.tabGeneral')} className={control} onClick={() => theme(!dark)}>
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <select
-              aria-label={t('settings.language')}
-              className={control}
+    <main className="workspace">
+      <div className="shell">
+        <header>
+          <a href="/" className="brand" title="xKey">
+            <span>
+              <LockKeyhole size={20} />
+            </span>
+            xKey <small>Companion</small>
+          </a>
+          <div className="tools">
+            <Choice
+              compact
+              title={t('settings.language')}
+              close={t('common.close')}
+              icon={<Languages size={17} />}
               value={lang}
-              onChange={(e) => {
-                if (isSupportedLanguage(e.target.value)) language(e.target.value);
+              items={LANGUAGES.map((l) => ({ value: l.code, label: l.nativeName }))}
+              onPick={(v) => {
+                if (isSupportedLanguage(v)) language(v);
               }}
-            >
-              {LANGUAGES.map((l) => (
-                <option className="bg-white text-surface-900" value={l.code} key={l.code}>
-                  {l.nativeName}
-                </option>
-              ))}
-            </select>
+            />
             <button
-              className={primary}
+              className="toggle"
+              title={t(dark ? 'settings.lightMode' : 'settings.darkMode')}
+              aria-label={t(dark ? 'settings.lightMode' : 'settings.darkMode')}
+              onClick={() => theme(!dark)}
+            >
+              {dark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
+            <button
+              className={primary + ' wallet'}
               disabled={busy}
               title={wallet}
               onClick={() => run(async () => setWallet(await connect()))}
             >
+              <Wallet size={18} />
               {wallet ? wallet.slice(0, 6) + '…' + wallet.slice(-4) : t('companion.connect')}
             </button>
           </div>
         </header>
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-brand-600 dark:text-brand-300">{t('pq.mainnet')}</p>
-          <h1 className="text-2xl font-bold sm:text-3xl">{t('companion.title')}</h1>
-          <p className="text-sm">{t('companion.risk')}</p>
+        <div className="intro">
+          <div>
+            <div className="network">
+              <i />
+              {t('pq.mainnet')}
+            </div>
+            <h1>{t('companion.title')}</h1>
+            <p>{t('companion.risk')}</p>
+          </div>
+          <Guide t={t} />
         </div>
-        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <nav>
           {tabs.map((key, i) => {
             const Icon = icons[i];
             return (
@@ -350,11 +436,29 @@ function App() {
                 onClick={() => changeTab(i)}
               >
                 <Icon size={18} className="shrink-0" />
-                {i === 3 ? 'Sandbox · 60s' : t(key)}
+                {t(key)}
               </button>
             );
           })}
         </nav>
+        {(tab === 0 || (tab === 1 && state?.deployed && request?.action.kind === 'status')) && (
+          <ActivationSteps
+            t={t}
+            step={
+              state?.deployed
+                ? tab === 1 || (state.scheme === scheme && state.keyHash === keyHash.toLowerCase())
+                  ? 4
+                  : 1
+                : proof
+                ? 3
+                : state
+                ? 2
+                : predicted
+                ? 1
+                : 0
+            }
+          />
+        )}
         {tx && (
           <Info>
             <a className="underline" href={explorer(tx)} target="_blank" rel="noreferrer">
@@ -377,6 +481,7 @@ function App() {
                     const current = await read(pendingAccount);
                     check(current.deployed);
                     changeTab(1);
+                    setProof('');
                     setAccount(pendingAccount);
                     setState(current);
                     setRequest(
@@ -392,12 +497,12 @@ function App() {
             </button>
           </Info>
         )}
-        <div role="status" className="break-words text-sm font-semibold">
+        <div role="status" className="feedback">
           {busy ? '…' : status}
         </div>
         <fieldset
           disabled={busy}
-          className="grid min-w-0 gap-4 md:grid-cols-2"
+          className="panels"
           onChangeCapture={() => {
             if (tab === 1) setRequest(undefined);
           }}
@@ -405,10 +510,33 @@ function App() {
           {tab === 0 && (
             <>
               <section className={panel}>
-                <h2 className="text-lg font-bold">01 · CREATE2</h2>
-                <Info>
-                  {t('companion.factory')} · <span dir="ltr">{factory}</span>
-                </Info>
+                <h2>
+                  <Fingerprint />
+                  {t('companion.publicKey')} · {t('activation.proof')}
+                </h2>
+                {!proof && !state?.deployed && <Info>{t('activation.need')}</Info>}
+                <PQScan
+                  label={!proof && !state?.deployed ? t('activation.scan') : undefined}
+                  t={t}
+                  onRead={(raw) => {
+                    void run(() => parsePublic(raw));
+                  }}
+                />
+                <Upload
+                  label={t('companion.load')}
+                  load={(file) =>
+                    void run(async () => {
+                      check(file.size <= MAX_FILE);
+                      await parsePublic(await file.text());
+                    })
+                  }
+                />
+                <details>
+                  <summary>{t('activation.details')}</summary>
+                  <Info>
+                    {t('companion.factory')} · CREATE2<code dir="ltr">{factory}</code>
+                  </Info>
+                </details>
                 {schemeSelect(scheme, (v) => {
                   setProof('');
                   setScheme(v);
@@ -423,43 +551,25 @@ function App() {
                   }}
                   maxLength={66}
                 />
-                <PQScan
-                  t={t}
-                  onRead={(raw) => {
-                    if (!lock.current) parsePublic(raw);
-                  }}
-                />
-                <label className="block text-sm">
-                  {t('pq.proof')} · xkey-proof-v1
-                  <input
-                    type="file"
-                    className={field}
-                    accept=".json"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file)
-                        void run(async () => {
-                          check(file.size <= MAX_FILE);
-                          parsePublic(await file.text());
-                        });
-                    }}
-                  />
-                </label>
               </section>
               <section className={panel}>
-                <h2 className="text-lg font-bold">02 · {t('pq.account')}</h2>
+                <h2>
+                  <Wallet />
+                  {t('pq.account')}
+                </h2>
                 <Info>{t('companion.warning')}</Info>
                 {!predicted && (
                   <>
-                    <ol className="space-y-3 text-sm">
-                      {['companion.connect', 'pq.fingerprint', 'companion.read'].map((k, i) => (
+                    <ol className="steps">
+                      {['activation.backup', 'activation.make', 'activation.activate'].map((k, i) => (
                         <li key={k}>
-                          {i + 1} · {t(k)}
+                          <span>{i + 1}</span>
+                          {t(k)}
                         </li>
                       ))}
                     </ol>
                     <button className={control} onClick={() => changeTab(3)}>
-                      Sandbox ↗
+                      <FlaskConical size={16} /> {t('companion.sandbox')}
                     </button>
                   </>
                 )}
@@ -473,27 +583,22 @@ function App() {
                       onClick={() =>
                         run(async () => {
                           reset();
-                          await deployment(scheme, keyHash);
-                          const live = await read(predicted);
-                          if (live.deployed && live.epoch === '0')
-                            check(live.scheme === scheme && live.keyHash === keyHash.toLowerCase());
-                          setState(live);
-                          setAccount(predicted);
-                          setRequest(fromState(predicted, { kind: 'status' }, scheme, keyHash, live));
+                          await refreshAccount(scheme, keyHash);
                         })
                       }
                     >
-                      {t('companion.read')}
+                      {t('activation.sync')}
                     </button>
                     {state && (
                       <Info>
                         {t(state.deployed ? 'companion.deployed' : 'companion.missing')} ·{' '}
                         {formatEther(state.balance)} OKB{' '}
                         {state.deployed && (
-                          <p>
+                          <details>
+                            <summary>{t('activation.details')}</summary>
                             {t('companion.controller')} · {schemes[state.scheme]} · {state.keyHash} ·{' '}
                             {t('companion.rotations')} {state.epoch}
-                          </p>
+                          </details>
                         )}
                       </Info>
                     )}
@@ -502,9 +607,14 @@ function App() {
                       (state.keyHash !== keyHash.toLowerCase() || state.scheme !== scheme) && (
                         <Info>{t('companion.otherKey')}</Info>
                       )}
-                    {request && <PQFrames text={JSON.stringify(request)} t={t} />}
-                    {state && !state.deployed && !proof && <Info>{t('pq.proof')} · xkey-proof-v1</Info>}
-                    {state && !state.deployed && (
+                    {state && !state.deployed && !proof && <Info>{t('activation.scan')}</Info>}
+                    {proof && !state?.deployed && <Info>✓ {t('activation.verified')}</Info>}
+                    {state && !state.deployed && proof && !wallet && (
+                      <button className={primary} onClick={() => run(async () => setWallet(await connect()))}>
+                        {t('companion.connect')}
+                      </button>
+                    )}
+                    {state && !state.deployed && proof && wallet && (
                       <button
                         disabled={!enabled || !proof}
                         className={primary}
@@ -516,12 +626,18 @@ function App() {
                           })
                         }
                       >
-                        {t('companion.create')}
+                        {t('activation.activate')}
                       </button>
+                    )}
+                    {request && (
+                      <details open={state?.deployed} key={String(state?.deployed)}>
+                        <summary>{t('activation.sync')} · QR</summary>
+                        <PQFrames text={JSON.stringify(request)} t={t} />
+                      </details>
                     )}
                     {state?.deployed && (
                       <button className={primary} onClick={() => changeTab(1)}>
-                        {t('companion.calls')}
+                        {t('companion.prepare')}
                       </button>
                     )}
                   </>
@@ -532,6 +648,10 @@ function App() {
           {tab === 1 && (
             <>
               <section className={panel}>
+                <h2>
+                  <ArrowRightLeft />
+                  {t('companion.prepare')}
+                </h2>
                 {accountInput}
                 <Info>{t('companion.policy')}</Info>
                 {wallet && (
@@ -552,7 +672,7 @@ function App() {
                     })
                   }
                 >
-                  {t('companion.read')}
+                  {t('activation.sync')}
                 </button>
                 {state && (
                   <Info>
@@ -568,47 +688,30 @@ function App() {
                     )}
                   </Info>
                 )}
-                <select
-                  className={field}
-                  aria-label={t('companion.calls')}
+                <Choice
+                  title={t('companion.calls')}
+                  close={t('common.close')}
+                  icon={<ArrowRightLeft size={17} />}
                   value={mode}
-                  onChange={(e) => {
-                    setMode(e.target.value);
+                  items={operations.map((value) => ({
+                    value,
+                    label: actionLabels[value] ? t(actionLabels[value]) : value,
+                    detail:
+                      actionLabels[value] && !['rotate', 'revokeMessages'].includes(value)
+                        ? value
+                        : undefined,
+                    disabled:
+                      calls.length > 0 &&
+                      ['rotate', 'ERC-1271', 'revokeMessages', 'Uniswap V2'].includes(value),
+                  }))}
+                  onPick={(value) => {
+                    setMode(value);
                     setData('');
                     setAmount('');
                     setRecipient('');
                     setTarget('');
                   }}
-                >
-                  {[
-                    'OKB',
-                    'transfer',
-                    'ERC-721',
-                    'ERC-1155',
-                    'approve',
-                    'mint(address)',
-                    'Calldata',
-                    'Uniswap V2',
-                    'revokeMessages',
-                    'rotate',
-                    'ERC-1271',
-                  ].map((name) => (
-                    <option
-                      key={name}
-                      value={name}
-                      disabled={
-                        calls.length > 0 &&
-                        ['rotate', 'ERC-1271', 'revokeMessages', 'Uniswap V2'].includes(name)
-                      }
-                    >
-                      {name === 'revokeMessages'
-                        ? t('companion.revoke')
-                        : name === 'rotate'
-                        ? t('companion.newKey')
-                        : name}
-                    </option>
-                  ))}
-                </select>
+                />
                 {mode === 'revokeMessages' ? (
                   <Info>{t('companion.revokeEffect')}</Info>
                 ) : mode === 'Uniswap V2' ? (
@@ -631,13 +734,18 @@ function App() {
                 ) : (
                   <>
                     <Input
-                      label={mode === 'OKB' ? t('pq.recipient') : '0x'}
+                      label={mode === 'OKB' ? t('pq.recipient') : t('companion.contract')}
                       value={target}
                       set={setTarget}
                       maxLength={42}
                     />
                     {mode === 'Calldata' ? (
-                      <Input label="Calldata · 0x" value={data} set={setData} maxLength={8194} />
+                      <Input
+                        label={t('companion.calldata') + ' · 0x'}
+                        value={data}
+                        set={setData}
+                        maxLength={8194}
+                      />
                     ) : (
                       mode !== 'OKB' && (
                         <Input
@@ -708,6 +816,10 @@ function App() {
                 </div>
               </section>
               <section className={panel}>
+                <h2>
+                  <QrCode />
+                  {t('companion.packet')}
+                </h2>
                 {request ? (
                   <>
                     <PQReview s={request} t={t} />
@@ -733,6 +845,10 @@ function App() {
           {tab === 2 && (
             <>
               <section className={panel}>
+                <h2>
+                  <ScanLine />
+                  {t('companion.verify')}
+                </h2>
                 <Info>{t('companion.warning')}</Info>
 
                 <PQScan
@@ -751,19 +867,14 @@ function App() {
                   maxLength={MAX_FILE}
                   onChange={(e) => signed(e.target.value.trim())}
                 />
-                <input
-                  type="file"
-                  aria-label={t('pq.packet')}
-                  className={field}
-                  accept=".json"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f)
-                      void run(async () => {
-                        check(f.size <= MAX_FILE);
-                        signed(await f.text());
-                      });
-                  }}
+                <Upload
+                  label={t('companion.load')}
+                  load={(f) =>
+                    void run(async () => {
+                      check(f.size <= MAX_FILE);
+                      signed(await f.text());
+                    })
+                  }
                 />
                 <button
                   className={primary}
@@ -782,6 +893,10 @@ function App() {
                 </button>
               </section>
               <section className={panel}>
+                <h2>
+                  <ShieldCheck />
+                  {t('companion.verify')}
+                </h2>
                 {verified ? (
                   <>
                     <Info>✓ {t('companion.simulated')}</Info>
@@ -833,7 +948,10 @@ function App() {
           {tab === 3 && (
             <>
               <section className={panel}>
-                <h2 className="text-lg font-bold">Sandbox · X Layer</h2>
+                <h2>
+                  <FlaskConical />
+                  {t('companion.sandbox')}
+                </h2>
                 <Info>{t('companion.demo')}</Info>
                 {schemeSelect(scheme, setScheme)}
                 <button
@@ -866,7 +984,8 @@ function App() {
           )}
         </fieldset>
         <footer className="flex flex-wrap justify-between gap-3 border-t border-surface-300 pt-4 text-sm dark:border-surface-700">
-          <a href="https://web3.okx.com/vi/explorer" target="_blank" rel="noreferrer">
+          <a href="/">{t('common.back')} · xKey</a>
+          <a href="https://web3.okx.com/explorer/xlayer" target="_blank" rel="noreferrer">
             OKX Explorer ↗
           </a>
           <a href="https://github.com/haivcon/xKey" target="_blank" rel="noreferrer">

@@ -73,7 +73,7 @@ for (const [theme, code, query] of [['light', 'vi', 'hau luong tu'], ['dark', 'e
 test('context help returns to the same PQ panel and cannot cover the idle lock', async ({ page }) => {
   await page.clock.install();
   await setupSecurityApp(page);
-  await page.getByRole('button', { name: /Advanced tools/i }).click();
+  await page.getByRole('button', { name: /Offline PQ keys/i }).click();
   const panel = page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
   const selector = panel.locator('select').first();
   await selector.selectOption('SLH-DSA-SHA2-128s');

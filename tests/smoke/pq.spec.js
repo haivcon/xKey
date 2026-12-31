@@ -23,7 +23,7 @@ for (const theme of ['light', 'dark']) {
   test('offline X Layer PQ worker ' + theme, async ({ page }) => {
     test.setTimeout(90000);
     await setupSecurityApp(page, { theme });
-    await page.getByRole('button', { name: /Advanced tools/i }).click();
+    await page.getByRole('button', { name: /Offline PQ keys/i }).click();
 
     const panel = page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
     await expect(panel).toBeVisible();
@@ -34,7 +34,7 @@ for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await panel.locator('select').first().selectOption('SLH-DSA-SHA2-128s');
     await panel.getByText('Generate and test a key').click();
     await expect(panel.getByText('Save public key')).toBeVisible({ timeout: 30000 });
-    await panel.getByText('Sign a test and verify locally').click();
+    await panel.getByText('Create proof of ownership QR').click();
     await expect(panel.getByText('Test signature verified locally')).toBeVisible({ timeout: 30000 });
     await panel.getByText('Pause', { exact: true }).click();
     const position = panel.getByText(/^\d+ \/ \d+$/);
@@ -47,7 +47,7 @@ for (const theme of ['light', 'dark']) {
 
 const pqPanel = async (page) => {
   await setupSecurityApp(page);
-  await page.getByRole('button', { name: /Advanced tools/i }).click();
+  await page.getByRole('button', { name: /Offline PQ keys/i }).click();
   return page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
 };
 
@@ -82,7 +82,7 @@ test('PQ backup round trip in an empty, isolated vault', async ({ page, browser 
     await target.getByRole('button', { name: 'Verify and restore' }).click();
     await expect(target.getByRole('status')).toContainText('Key restored');
     expect((await target.locator('p[dir="ltr"]').first().innerText()).endsWith(fingerprint)).toBeTruthy();
-    await target.getByText('Sign a test and verify locally').click();
+    await target.getByText('Create proof of ownership QR').click();
     await expect(target.getByRole('status')).toContainText('verified locally');
   } finally {
     await other.close();
@@ -95,7 +95,7 @@ test('sensitive PIN cancellation leaves storage untouched', async ({ page }) => 
   // Disposable browser only. The cancellation test never submits a PIN.
   await page.evaluate(() => localStorage.setItem('CapacitorStorage.xkey_sensitive_pin_hash', 'mock-enabled'));
   await panel.getByText('Generate and test a key').click();
-  const prompt = page.getByRole('dialog');
+  const prompt = page.getByRole('dialog', { name: 'Secondary PIN' });
   await expect(prompt).toBeVisible();
   await prompt.getByRole('button', { name: 'Cancel', exact: true }).last().click({ timeout: 5000 });
   await expect(panel.getByText('Generate and test a key')).toBeEnabled();
@@ -161,7 +161,7 @@ test('offline OKB signing defaults to mainnet and asks again for mainnet', async
     const sign = transfer.getByRole('button', { name: 'Sign OKB transfer' });
     await sign.click();
     if (chain === 196) {
-      const dialog = page.getByRole('dialog');
+      const dialog = page.getByRole('dialog', { name: '', exact: true });
       await expect(dialog).toContainText('real OKB');
       await dialog.getByRole('button', { name: 'Cancel' }).last().click();
       await expect(panel.getByText('Save packet')).toHaveCount(0);
@@ -271,13 +271,17 @@ test('existing encrypted wallets survive PQ use and a restart', async ({ page })
   if (previous) await page.unrouteAll({ behavior: 'wait' });
   await reload();
   expect(await walletSnapshot()).toEqual(before);
+  await page.getByRole('button', { name: /Offline PQ keys/i }).click();
+  const direct = page.getByRole('dialog', { name: /Offline PQ keys/i });
+  await expect(direct.getByText('Generate and test a key')).toBeVisible();
+  await direct.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByTitle('More tools', { exact: true }).click();
   await page.getByRole('button', { name: /Advanced tools/i }).click();
   await page.getByRole('button', { name: /History & security/i }).click();
   const panel = page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
   await panel.getByText('Generate and test a key').click();
   await expect(panel.getByText('Save public key')).toBeVisible({ timeout: 15000 });
-  await panel.getByText('Sign a test and verify locally').click();
+  await panel.getByText('Create proof of ownership QR').click();
   await expect(panel.getByRole('status')).toContainText('verified locally', { timeout: 15000 });
   expect(await walletSnapshot()).toEqual(before);
   await reload();
@@ -310,8 +314,19 @@ test('V2 status cannot authorize an action and mainnet requires offline approval
   };
   const read = async (request) => {
     await panel.getByLabel('Public packet').fill(JSON.stringify(request));
-    await panel.getByText('Read state').click();
+    await panel.getByText('Sync wallet status').click();
   };
+  await read({
+    ...base,
+    deployed: false,
+    nonce: '0',
+    balance: '0',
+    relay: '0x' + '0'.repeat(40),
+    action: { kind: 'status' },
+  });
+  const setup = panel.locator('details').filter({ hasText: 'Sign transactions offline' }).first();
+  await expect(setup.getByRole('button', { name: 'Create proof of ownership QR' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Sign offline' })).toHaveCount(0);
   await read({ ...base, relay: '0x' + '0'.repeat(40), action: { kind: 'status' } });
   await expect(panel.getByText('Deployed', { exact: true })).toBeVisible();
   const sign = panel.getByRole('button', { name: 'Sign offline' });
@@ -385,7 +400,7 @@ test('V2 replacement selected only on the offline signer and signed by both keys
   };
   async function read(action) {
     await panel.getByLabel('Public packet').fill(JSON.stringify({ ...request, action }));
-    await panel.getByText('Read state').click();
+    await panel.getByText('Sync wallet status').click();
   }
   const sign = panel.getByRole('button', { name: 'Sign offline' });
   await read({ kind: 'rotate', scheme: 0, keyHash: replacement });

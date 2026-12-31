@@ -1,8 +1,9 @@
+import { CompanionLink } from './components/CompanionLink';
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Preferences } from '@capacitor/preferences';
 import {
-  UploadCloud, BarChart3, Settings, Plus, FolderPlus, Eye, EyeOff, ShieldCheck, ServerOff, FileKey2
+  UploadCloud, BarChart3, Settings, Plus, FolderPlus, Eye, EyeOff, ShieldCheck, ChevronRight, ServerOff, FileKey2
 } from 'lucide-react';
 
 // Components (Eager loaded)
@@ -80,7 +81,9 @@ export default function App() {
   const [qrModalData, setQrModalData] = useState<QrModalData>({ isOpen: false, data: '', title: '', subtitle: '' });
   const [showExportCSV, setShowExportCSV] = useState(false);
   const [exportWalletsOverride, setExportWalletsOverride] = useState<Wallet[] | null>(null);
-  const [showAdvancedTools, setShowAdvancedTools] = useState(false);
+  const [toolsView, setToolsView] = useState<'all' | 'pq' | null>(null);
+  const showAdvancedTools = toolsView !== null;
+  const setShowAdvancedTools = useCallback((open: boolean) => setToolsView(open ? 'all' : null), []);
   const [showCreateWallet, setShowCreateWallet] = useState(false);
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [showBulkNetworkModal, setShowBulkNetworkModal] = useState(false);
@@ -390,7 +393,7 @@ export default function App() {
     resetVaultLock();
     navigate('/');
     appendAuditLog('security.emergency_lock').catch(() => {});
-  }, [closeBackupExport, dismissPasswordPrompt, navigate, resetVaultLock, setWallets]);
+  }, [closeBackupExport, dismissPasswordPrompt, navigate, resetVaultLock, setShowAdvancedTools, setWallets]);
 
   // Wipe vault
   const handleWipe = () => {
@@ -491,8 +494,21 @@ export default function App() {
         />
 
         <main className="p-4 max-w-[140rem] mx-auto w-full pb-20">
+          <div className="mb-4 flex justify-center empty:hidden"><CompanionLink /></div>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="glass-card mx-auto mb-4 flex w-full max-w-2xl items-center gap-3 p-3 text-start text-sm font-semibold text-surface-100 transition-colors hover:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500"
+            onClick={() => { hapticTap(); setToolsView('pq'); }}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-400">
+              <ShieldCheck size={20} />
+            </span>
+            <span className="min-w-0 flex-1">{t('pq.title')}</span>
+            <ChevronRight size={18} className="shrink-0 text-surface-400 rtl:rotate-180" />
+          </button>
           {wallets.length === 0 ? (
-            <div className="space-y-4 mt-10 max-w-2xl mx-auto">
+            <div className="space-y-4 max-w-2xl mx-auto">
               {(folders.length > 1 || creatingFolder) && (
                 <div className="glass-card p-3">
                   <FolderTabs
@@ -580,7 +596,7 @@ export default function App() {
 
               <button type="button" className="glass-card flex w-full items-center justify-center gap-2 rounded-xl p-3 text-sm font-semibold text-surface-100" onClick={() => { hapticTap(); setShowAdvancedTools(true); }}>
                 <ShieldCheck size={18} className="text-brand-400" />
-                {t('actionBar.advancedTools')} · {t('pq.title')}
+                {t('actionBar.advancedTools')}
               </button>
 
               <div className="grid items-stretch gap-2 sm:grid-cols-3">
@@ -832,6 +848,7 @@ export default function App() {
 
         {showAdvancedTools && !needsPinAuth && (
           <AdvancedToolsModal
+            pqOnly={toolsView === 'pq'}
             wallets={wallets}
             filteredWallets={filteredWallets}
             setWallets={setWallets}
@@ -939,7 +956,7 @@ export default function App() {
         )}
       </div>
       {needsPinAuth && !vaultLoading && (
-        <div className="fixed inset-0 z-[10000] bg-surface-950">
+        <div className="fixed inset-0 z-[10000] overflow-y-auto bg-surface-950">
           {useDeviceCredentialUnlock ? (
             <DeviceUnlockScreen onUnlock={handleDeviceUnlock} />
           ) : (

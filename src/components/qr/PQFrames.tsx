@@ -5,7 +5,7 @@ import { animatedFrames, Assembler } from '../../features/pq/frames';
 import type { TranslationFn } from '../../contexts/LanguageContext';
 
 export const control =
-  'rounded-lg border border-brand-500/40 px-3 py-2 font-semibold text-sm text-brand-600 dark:text-brand-300 hover:bg-brand-500/10 disabled:opacity-50';
+  'rounded-lg border border-brand-500/40 px-3 py-2 font-semibold text-sm text-brand-400 hover:bg-brand-500/10 disabled:opacity-50';
 
 export function PQFrames({ text, t }: { text: string; t: TranslationFn }) {
   const frames = useMemo(() => animatedFrames(text), [text]);
@@ -46,7 +46,7 @@ export function PQFrames({ text, t }: { text: string; t: TranslationFn }) {
             {t('pq.next')}
           </button>
           <button type="button" className={control} onClick={() => setPlaying(!playing)}>
-            {t(playing ? 'createWallet.vanityPause' : 'createWallet.vanityResume')}
+            {t(playing ? 'createWallet.vanityPause' : 'activation.resume')}
           </button>
         </div>
       )}
@@ -54,7 +54,15 @@ export function PQFrames({ text, t }: { text: string; t: TranslationFn }) {
   );
 }
 
-export function PQScan({ t, onRead }: { t: TranslationFn; onRead: (raw: string) => void }) {
+export function PQScan({
+  t,
+  onRead,
+  label,
+}: {
+  t: TranslationFn;
+  label?: string;
+  onRead: (raw: string) => void;
+}) {
   const [active, start] = useState(false);
   const [status, setStatus] = useState('');
   const [id] = useState(() => 'pq-camera-' + crypto.randomUUID());
@@ -130,7 +138,7 @@ export function PQScan({ t, onRead }: { t: TranslationFn; onRead: (raw: string) 
           start(!active);
         }}
       >
-        {t(active ? 'common.cancel' : 'qrScanner.title')}
+        {active ? t('common.cancel') : label || t('qrScanner.title')}
       </button>
       {active && <div id={id} className="mx-auto max-w-sm overflow-hidden rounded-xl" />}
       {status && <p role="status">{status}</p>}

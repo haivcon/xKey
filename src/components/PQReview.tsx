@@ -24,12 +24,6 @@ export function PQReview({
           ...(['status', 'message'].includes(a.kind) ? [] : [[t('companion.relay'), s.relay]]),
           [t(s.deployed ? 'companion.controller' : 'pq.fingerprint'), schemes[s.scheme] + ' · ' + s.keyHash],
           [t('createWallet.balance'), privateBalance ? '••••••' : formatEther(s.balance) + ' OKB'],
-          [t('companion.rotations'), s.epoch],
-          ...(a.kind === 'message' ? [] : [[t('pq.nonce'), s.nonce]]),
-          ...(['status', 'message', 'revokeMessages'].includes(a.kind)
-            ? [['ERC-1271 · messageNonce', s.messageNonce]]
-            : []),
-          [t('pq.deadline'), s.deadline + ' · ' + new Date(Number(s.deadline) * 1000).toISOString()],
         ].map(([name, val]) => (
           <div key={name}>
             <dt className="text-xs font-semibold">{name}</dt>
@@ -39,6 +33,25 @@ export function PQReview({
           </div>
         ))}
       </dl>
+      <TechnicalDetails label={t('activation.details')} collapsible={a.kind === 'status'}>
+        <dl className="space-y-2">
+          {[
+            [t('companion.rotations'), s.epoch],
+            ...(a.kind === 'message' ? [] : [[t('pq.nonce'), s.nonce]]),
+            ...(['status', 'message', 'revokeMessages'].includes(a.kind)
+              ? [['ERC-1271 · messageNonce', s.messageNonce]]
+              : []),
+            [t('pq.deadline'), s.deadline + ' · ' + new Date(Number(s.deadline) * 1000).toISOString()],
+          ].map(([name, val]) => (
+            <div key={name}>
+              <dt className="text-xs font-semibold">{name}</dt>
+              <dd className="break-all font-mono" dir="ltr">
+                {val}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </TechnicalDetails>
       <strong>{t(s.deployed ? 'companion.deployed' : 'companion.missing')}</strong>
       {s.deployed && s.epoch !== '0' && <Notice variant="warning">{t('companion.rotated')}</Notice>}
       {a.kind === 'revokeMessages' ? (
@@ -106,5 +119,23 @@ export function PQReview({
         })
       )}
     </div>
+  );
+}
+
+function TechnicalDetails({
+  label,
+  collapsible,
+  children,
+}: {
+  label: string;
+  collapsible: boolean;
+  children: import('react').ReactNode;
+}) {
+  if (!collapsible) return <>{children}</>;
+  return (
+    <details>
+      <summary className="cursor-pointer font-semibold">{label}</summary>
+      {children}
+    </details>
   );
 }

@@ -55,6 +55,7 @@ type HistoryItem = { ts: string; message: string };
 type ToolSection = { key: ToolKey; tools: string[]; tone: string };
 
 type AdvancedToolsModalProps = {
+  pqOnly?: boolean;
   wallets: Wallet[];
   filteredWallets: Wallet[];
   setWallets: (wallets: Wallet[]) => void;
@@ -136,6 +137,7 @@ const parseWalletFile = async (file: PickedFileData, aesKey: string, password: s
 };
 
 export default function AdvancedToolsModal({
+  pqOnly = false,
   wallets,
   filteredWallets,
   setWallets,
@@ -146,6 +148,9 @@ export default function AdvancedToolsModal({
 }: AdvancedToolsModalProps) {
   const t = useT();
   const { showToast } = useToast();
+  const pqPanel = (<XLayerPQ standalone={pqOnly} key={isDecoyMode ? "decoy" : "main"} vault={aesKey} decoy={isDecoyMode} lockKey={SENSITIVE_EXPORT_LOCK_KEY} />);
+  const HeaderIcon = pqOnly ? ShieldCheck : Wrench;
+  const title = t(pqOnly ? 'pq.title' : 'advancedTools.title');
   const [activeTool, setActiveTool] = useState<ToolKey>(wallets.length ? 'check' : 'safety');
   const [tagInput, setTagInput] = useState('');
   const [patternInput, setPatternInput] = useState('');
@@ -451,7 +456,7 @@ export default function AdvancedToolsModal({
     if (activeTool === 'safety') {
       return (
         <div className="space-y-3">
-          <XLayerPQ key={isDecoyMode ? "decoy" : "main"} vault={aesKey} decoy={isDecoyMode} lockKey={SENSITIVE_EXPORT_LOCK_KEY} />
+          {pqPanel}
           <ActionPanel icon={LockKeyhole} title={t('advancedTools.lock')} text={sensitiveLock ? t('advancedTools.lockOn') : t('advancedTools.lockOff')} action={toggleExportLock} actionText={sensitiveLock ? t('advancedTools.disableLock') : t('advancedTools.enableLock')} />
           <div className="rounded-xl border border-surface-700 bg-surface-900 p-4">
             <div className="mb-3 flex items-center gap-2">
@@ -470,42 +475,46 @@ export default function AdvancedToolsModal({
 
   return (
     <div className="app-scaled-icons fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm sm:p-4">
-      <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-surface-700 bg-surface-950 shadow-2xl sm:max-h-[90vh] sm:rounded-2xl">
+      <div role="dialog" aria-modal="true" aria-label={title} className={`flex max-h-[94vh] w-full ${pqOnly ? "max-w-2xl" : "max-w-5xl"} flex-col overflow-hidden rounded-xl border border-surface-700 bg-surface-950 shadow-2xl sm:max-h-[90vh] sm:rounded-2xl`}>
         <div className="flex items-center justify-between border-b border-surface-800 px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="flex items-center gap-2">
-            <Wrench size={18} className="text-brand-400" />
-            <h2 className="text-sm font-bold text-white sm:text-base">{t('advancedTools.title')}</h2>
+            <HeaderIcon size={18} className="shrink-0 text-brand-400" />
+            <h2 className="text-sm font-bold text-white sm:text-base">{title}</h2>
           </div>
-          <div className="ms-auto"><HandbookButton page="tools" /></div>
-          <button onClick={onClose} className="rounded-full p-2 text-surface-400 hover:bg-surface-800 hover:text-white"><X size={18} /></button>
+          {!pqOnly && <div className="ms-auto"><HandbookButton page="tools" /></div>}
+          <button aria-label={t('common.close')} onClick={onClose} className="rounded-full p-2 text-surface-400 hover:bg-surface-800 hover:text-white"><X size={18} /></button>
         </div>
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="border-b border-surface-800 p-2 lg:border-b-0 lg:border-r lg:p-3">
-            <div className="grid grid-cols-4 gap-1.5 lg:grid-cols-1 lg:gap-2">
-              {toolSections.map(section => {
-                const Icon = sectionIconMap[section.key];
-                return (
-                  <button key={section.key} onClick={() => setActiveTool(section.key)} className={`flex min-h-0 flex-col items-center gap-1.5 rounded-lg px-1.5 py-2 text-center transition-colors lg:min-h-20 lg:flex-row lg:items-start lg:gap-3 lg:rounded-xl lg:px-3 lg:py-3 lg:text-left ${activeTool === section.key ? 'bg-brand-500 text-white' : 'bg-surface-900 text-surface-300 hover:bg-surface-800 hover:text-white'}`}>
-                    <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-black/10 lg:mt-0.5 lg:h-8 lg:w-8">
-                      <Icon size={15} className="lg:h-[17px] lg:w-[17px]" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-scale-xs font-semibold leading-tight sm:text-xs lg:text-sm">{t(`advancedTools.section_${section.key}`)}</span>
-                      <span className="mt-1 hidden text-xs leading-snug opacity-75 lg:block">{t(`advancedTools.section_${section.key}Desc`)}</span>
-                    </span>
-                  </button>
-                );
-              })}
+        {pqOnly ? (
+          <div className="min-h-0 overflow-auto p-3 sm:p-4">{pqPanel}</div>
+        ) : (
+          <div className="grid min-h-0 flex-1 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="border-b border-surface-800 p-2 lg:border-b-0 lg:border-r lg:p-3">
+              <div className="grid grid-cols-4 gap-1.5 lg:grid-cols-1 lg:gap-2">
+                {toolSections.map(section => {
+                  const Icon = sectionIconMap[section.key];
+                  return (
+                    <button key={section.key} onClick={() => setActiveTool(section.key)} className={`flex min-h-0 flex-col items-center gap-1.5 rounded-lg px-1.5 py-2 text-center transition-colors lg:min-h-20 lg:flex-row lg:items-start lg:gap-3 lg:rounded-xl lg:px-3 lg:py-3 lg:text-left ${activeTool === section.key ? 'bg-brand-500 text-white' : 'bg-surface-900 text-surface-300 hover:bg-surface-800 hover:text-white'}`}>
+                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-black/10 lg:mt-0.5 lg:h-8 lg:w-8">
+                        <Icon size={15} className="lg:h-[17px] lg:w-[17px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-scale-xs font-semibold leading-tight sm:text-xs lg:text-sm">{t(`advancedTools.section_${section.key}`)}</span>
+                        <span className="mt-1 hidden text-xs leading-snug opacity-75 lg:block">{t(`advancedTools.section_${section.key}Desc`)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="min-h-0 overflow-auto p-3 sm:p-4">
+              <div className="mb-3 sm:mb-4">
+                <h3 className="text-base font-bold text-white sm:text-lg">{t(`advancedTools.section_${activeTool}`)}</h3>
+                <p className="text-xs text-surface-500 sm:text-sm">{t('advancedTools.filteredCount', { count: filteredWallets.length })}</p>
+              </div>
+              {renderTool()}
             </div>
           </div>
-          <div className="min-h-0 overflow-auto p-3 sm:p-4">
-            <div className="mb-3 sm:mb-4">
-              <h3 className="text-base font-bold text-white sm:text-lg">{t(`advancedTools.section_${activeTool}`)}</h3>
-              <p className="text-xs text-surface-500 sm:text-sm">{t('advancedTools.filteredCount', { count: filteredWallets.length })}</p>
-            </div>
-            {renderTool()}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

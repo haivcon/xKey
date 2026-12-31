@@ -1,4 +1,5 @@
-﻿import { useState } from 'react';
+﻿import { CompanionLink } from '../CompanionLink';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ShieldCheck, Lock, Download, ChevronRight } from 'lucide-react';
 import { Preferences } from '@capacitor/preferences';
@@ -98,6 +99,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
             {t('onboarding.skip')}
           </button>
         )}
+        <div className="text-center empty:hidden"><CompanionLink /></div>
       </div>
     </div>
   );

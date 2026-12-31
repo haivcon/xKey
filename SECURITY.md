@@ -20,17 +20,17 @@ xKey is a local cold-vault style manager. It is not a network-connected trading 
 
 ---
 
-## Current Release Security Notes: v6.0.38
+## Current Release Security Notes: v6.0.39
 
-v6.0.38 is a synchronized web and Android release. It updates release documentation, package metadata, and Android build metadata without changing the local-only custody model by default.
+v6.0.39 is a synchronized web and Android release. It updates release documentation, package metadata, and Android build metadata without changing the local-only custody model by default.
 
 Security-relevant notes:
 
-- 🔐 Sign X Layer transactions offline with ML-DSA-65 or SLH-DSA-SHA2-128s.
-- 📱 Pair with Companion via animated QR. The built-in Mainnet Factory checks account addresses before creation.
-- 🔄 Rotate keys with dual confirmation and revoke ERC-1271 signatures independently.
-- 🛡️ Existing wallet and backup formats stay unchanged. Back up PQ keys separately. Smart accounts are experimental and unaudited.
-- Android metadata is updated to `versionCode 136` and `versionName 6.0.38`.
+- Open X Layer from Home and follow five steps to activate a smart wallet.
+- Scan a proof QR directly in Companion, verify ownership and check the receipt after confirming in OKX.
+- Improved light and dark themes, QR controls and guidance in 15 languages.
+- Existing wallets and backup formats are unchanged. Save a separate V5 backup for each PQ key. Smart accounts remain experimental and unaudited.
+- Android metadata is updated to `versionCode 137` and `versionName 6.0.39`.
 - The offline-first vault model, encryption boundaries, backup ownership, and secret-handling requirements remain unchanged unless explicitly stated above.
 ---
 
