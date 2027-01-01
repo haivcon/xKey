@@ -713,7 +713,7 @@ function App() {
                         <Info>{t('companion.otherKey')}</Info>
                       )}
                     {state && !state.deployed && !proof && <Info>{t('activation.scan')}</Info>}
-                    {proof && !state?.deployed && <Info>✓ {t('activation.verified')}</Info>}
+                    {proof && !state?.deployed && <Info>✓ {t('activation.verified')} · {t('pqUi.proofOnly')}</Info>}
                     {state && !state.deployed && proof && !wallet && (
                       <button className={primary} onClick={() => run(reconnect)}>
                         {t('companion.connect')}
@@ -737,12 +737,14 @@ function App() {
                     {request && Number(request.deadline) <= now && <Info>{t('pq.expires')} · {t('activation.sync')}</Info>}
                     {request?.deployed && Number(request.deadline) > now && request.epoch === '0' && request.account === predicted && request.action.kind === 'status' && request.keyHash === keyHash.toLowerCase() && request.scheme === scheme && (
                       <details open><summary>{t('pq.account')} · V2 · QR</summary>
+                        <p>xKey · {t('activation.sync')} · {t('journey.singleDevice')}</p>
                         <PQFrames text={encodeLink(request)} t={t} />
                       </details>
                     )}
                     {request && Number(request.deadline) > now && (
                       <details key={String(state?.deployed)}>
                         <summary>{t('activation.sync')} · QR</summary>
+                        <p>{t('pqUi.scanRequest')}</p>
                         <PQFrames text={JSON.stringify(request)} t={t} />
                       </details>
                     )}
@@ -938,6 +940,7 @@ function App() {
                   <>
                     <PQReview s={request} t={t} />
                     {linkable && <details open><summary>{t('pq.account')} · V2 · QR</summary>
+                      <p>xKey · {t('activation.sync')} · {t('journey.singleDevice')}</p>
                       <PQFrames text={encodeLink(request)} t={t}/></details>}
                     {request.epoch !== '0' && <Info>{t('journey.rotation')}</Info>}
                     {request.action.kind !== 'status' && request.action.kind !== 'prepareRotation' && (
@@ -945,6 +948,7 @@ function App() {
                         {checkSync(request, MAINNET, Number(request.deadline) - 900)}
                       </p>
                     )}
+                    <p>{t('pqUi.scanRequest')}</p>
                     <PQFrames text={JSON.stringify(request)} t={t} />
                     <textarea
                       className={field}
@@ -968,6 +972,7 @@ function App() {
                 </h2>
                 <Info>{t('companion.warning')}</Info>
 
+                <p>{t('pqUi.scanReturn')}</p>
                 <PQScan
                   t={t}
                   onRead={(raw) => {
@@ -999,7 +1004,7 @@ function App() {
                     run(async () => {
                       setVerified(undefined);
                       if (JSON.parse(packet).type === 'xkey-proof-v1') {
-                        setStatus('✓ ' + t('pq.verified') + ' · ' + (await verifyProof(packet)));
+                        setStatus('✓ ' + t('pq.verified') + ' · ' + t('pqUi.proofOnly') + ' · ' + (await verifyProof(packet)));
                         return;
                       }
                       setVerified(await review(packet));

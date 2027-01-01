@@ -33,7 +33,8 @@ export function PQReview({
           </div>
         ))}
       </dl>
-      <TechnicalDetails label={t('activation.details')} collapsible={a.kind === 'status'}>
+      {!['status', 'message'].includes(a.kind) && <p>{t('journey.feeUnknown')}</p>}
+      <TechnicalDetails label={t('activation.details')} collapsible={false}>
         <dl className="space-y-2">
           {[
             [t('companion.rotations'), s.epoch],

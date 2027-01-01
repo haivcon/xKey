@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "QR için iki cihaz kullanın. İmzacı çevrimdışı kalsın.", "rotation": "Değişimden sonra Companion ile güncel anahtarı doğrulayın. İlk adres sahipliği kanıtlamaz.", "guidance": "Yalnızca kılavuz adımı, doğrulama değil", "activity": "Yerel etkinlik", "storage": "Geçmiş kullanılamıyor. İşlem karmasını saklayın.", "retry": "Makbuzu yeniden kontrol et", "regenerate": "Yeniden oluştur ve incele", "gasMismatch": "X Layer 196 ağına geçip OKB ücret cüzdanını yeniden bağlayın.", "feeUnknown": "Ücret bilinmiyor. Onaydan önce cüzdanda kontrol edin.", "signed": "İmzalandı, gönderilmedi", "submitted": "Gönderildi", "recover": "Oluşturma işlem karmasıyla kurtar", "invalidAmount": "En fazla 18 ondalık basamaklı pozitif OKB girin.", "invalidRecipient": "Geçerli ve sıfır olmayan alıcı adresi girin.", "remaining": "Kalan saniye","find":"Hesabı bul","receive":"Al","original":"Yalnızca ilk adres. Companion’ı ikinci ekranda açın.","unverified":"Doğrulanmamış ağ durumu","verify":"V5 geri yüklemeyi çevrimdışı deneyin ve parmak izlerini karşılaştırın.","gas":"OKX’te gazı inceleyip onaylayın","wait":"Başarılı işlem makbuzunu bekleyin. Tekrar göndermeyin.","expired":"Süresi doldu","timeout":"Sorgu durdu. Tekrar denemeden önce işlem özetini kontrol edin."},
   "pqUi": {
+    "basic": "Temel",
+    "frame": "QR karesi",
+    "proofOnly": "Yerel kanıt etkinleştirmeyi doğrulamaz.",
+    "exportOnly": "Dosya dışa aktarıldı. Geri yükleme doğrulanmadı.",
+    "noUpdate": "Güncel veri yok.",
     "setup": "Anahtar kurulumu",
     "daily": "Günlük işlemler",
     "advanced": "Gelişmiş seçenekler",

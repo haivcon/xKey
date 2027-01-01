@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "Use two devices for QR. Keep the signer offline.", "rotation": "After rotation check the current key in Companion. The original address proves no ownership.", "guidance": "Guide position only, not verification", "activity": "Local activity", "storage": "History unavailable. Keep the hash.", "retry": "Check receipt again", "regenerate": "Regenerate and review again", "gasMismatch": "Switch to X Layer 196 and reconnect the OKB gas wallet.", "feeUnknown": "Fee unavailable. Check in wallet before confirming.", "signed": "Signed, not submitted", "submitted": "Submitted", "recover": "Recover by creation transaction hash", "invalidAmount": "Enter positive OKB with up to 18 decimals.", "invalidRecipient": "Enter a valid nonzero recipient address.", "remaining": "Seconds remaining","find":"Find account","receive":"Receive","original":"Original address only. Open Companion on a second screen.","unverified":"Network state unverified","verify":"Test a V5 restore offline and compare fingerprints.","gas":"Review and approve gas in OKX","wait":"Wait for a successful receipt. Do not resend.","expired":"Expired","timeout":"Polling stopped. Check the hash before retrying."},
   "pqUi": {
+    "basic": "Basic",
+    "frame": "QR frame",
+    "proofOnly": "Local proof does not confirm activation.",
+    "exportOnly": "File exported. Recovery not verified.",
+    "noUpdate": "No fresh data.",
     "setup": "Key setup",
     "daily": "Daily actions",
     "advanced": "Advanced options",

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { article, chapters, searchText } from '../../src/features/handbook/catalog.ts';
 import { LANGUAGES, loadLocale } from '../../src/locales/index.ts';
-import { pinScreen, setupSecurityApp } from './fixtures/security-app.js';
+import { guardRuntime, pinScreen, setupSecurityApp } from './fixtures/security-app.js';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
@@ -29,6 +29,7 @@ const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 
 for (const [theme, code, query] of [['light', 'vi', 'hau luong tu'], ['dark', 'en', 'ML DSA'], ['light', 'ar', 'SLH']]) {
   test('offline handbook, search, navigation and bookmarks ' + code, async ({ page }) => {
+    const check = await guardRuntime(page);
     await setupSecurityApp(page, { theme });
     await page.setViewportSize({ width: 360, height: 740 });
     await button(page, 'Settings').click();
@@ -40,11 +41,33 @@ for (const [theme, code, query] of [['light', 'vi', 'hau luong tu'], ['dark', 'e
     await button(page, settings.tabInfo).click();
     const open = button(page, handbook.title);
     await expect(open).toBeVisible();
+    await check();
     await page.context().setOffline(true);
     await open.click();
     const dialog = page.getByRole('dialog', { name: handbook.title });
     await expect(dialog.getByRole('listitem')).toHaveCount(chapters.length);
     const search = dialog.getByRole('searchbox');
+    if (code === 'en') {
+      test.setTimeout(90000);
+      const session = await page.context().newCDPSession(page);
+      const listeners = async () => {
+        const counts = [];
+        for (const expression of ['window', 'document']) {
+          const { result } = await session.send('Runtime.evaluate', { expression });
+          const { listeners } = await session.send('DOMDebugger.getEventListeners', { objectId: result.objectId });
+          counts.push(listeners.length);
+        }
+        return counts;
+      };
+      const initial = await listeners();
+      for (let cycle = 0; cycle < 10; cycle++) {
+        await search.fill(query);
+        await button(dialog, common.close).click();
+        await open.click();
+        await expect(search).toHaveValue('');
+      }
+      expect(await listeners()).toEqual(initial);
+    }
     await search.fill('zz-no-such-article');
     await expect(dialog.getByRole('status')).toHaveText(handbook.empty);
     await search.fill(query);
@@ -67,10 +90,12 @@ for (const [theme, code, query] of [['light', 'vi', 'hau luong tu'], ['dark', 'e
     await button(dialog, handbook.saved).click();
     await expect(button(dialog, handbook.saved)).toHaveAttribute('aria-pressed', 'false');
     expect(await page.evaluate(() => localStorage.getItem('CapacitorStorage.xkey_handbook_bookmarks'))).toBe('[]');
+    await check();
   });
 }
 
 test('context help returns to the same PQ panel and cannot cover the idle lock', async ({ page }) => {
+  const check = await guardRuntime(page);
   await page.clock.install();
   await setupSecurityApp(page);
   await page.getByRole('button', { name: /Offline PQ keys/i }).click();
@@ -88,4 +113,5 @@ test('context help returns to the same PQ panel and cannot cover the idle lock',
   await page.clock.fastForward(62000);
   await expect(pinScreen(page)).toBeVisible();
   await expect(dialog).toHaveCount(0);
+  await check();
 });

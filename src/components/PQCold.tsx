@@ -216,6 +216,7 @@ export function PQCold({
             )}
         {!state ? (
           <>
+            <p>{t('journey.singleDevice')}</p>
             <PQScan t={t} onRead={load} />
             <textarea
               autoComplete="off"

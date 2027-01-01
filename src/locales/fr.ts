@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "Deux appareils pour le QR. Gardez le signataire hors ligne.", "rotation": "Après rotation, vérifiez la clé actuelle dans Companion. L’adresse initiale ne prouve pas la propriété.", "guidance": "Guide uniquement, pas une vérification", "activity": "Activité locale", "storage": "Historique indisponible. Conservez le hash.", "retry": "Revérifier le reçu", "regenerate": "Régénérer et vérifier", "gasMismatch": "Passez à X Layer 196 et reconnectez le portefeuille de frais OKB.", "feeUnknown": "Frais indisponibles. Vérifiez le portefeuille avant de confirmer.", "signed": "Signé, non envoyé", "submitted": "Envoyé", "recover": "Récupérer par hash de création", "invalidAmount": "Montant OKB positif avec 18 décimales maximum.", "invalidRecipient": "Adresse destinataire valide et non nulle requise.", "remaining": "Secondes restantes","find":"Trouver le compte","receive":"Recevoir","original":"Adresse d’origine uniquement. Ouvrez Companion sur un autre écran.","unverified":"État réseau non vérifié","verify":"Testez la restauration V5 hors ligne et comparez les empreintes.","gas":"Vérifiez et acceptez les frais dans OKX","wait":"Attendez un reçu de réussite. Ne renvoyez rien.","expired":"Expiré","timeout":"Suivi arrêté. Vérifiez le hash avant de réessayer."},
   "pqUi": {
+    "basic": "Mode simple",
+    "frame": "Image QR",
+    "proofOnly": "La preuve locale ne confirme pas l’activation.",
+    "exportOnly": "Fichier exporté. Restauration non vérifiée.",
+    "noUpdate": "Aucune donnée récente.",
     "setup": "Configuration de la clé",
     "daily": "Actions courantes",
     "advanced": "Options avancées",

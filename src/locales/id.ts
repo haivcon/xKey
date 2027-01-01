@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "Gunakan dua perangkat QR. Biarkan penanda tangan luring.", "rotation": "Setelah rotasi periksa kunci saat ini di Companion. Alamat awal bukan bukti kepemilikan.", "guidance": "Posisi panduan, bukan verifikasi", "activity": "Aktivitas lokal", "storage": "Riwayat tidak tersedia. Simpan hash.", "retry": "Periksa lagi tanda terima", "regenerate": "Buat dan tinjau ulang", "gasMismatch": "Beralih ke X Layer 196 dan sambungkan kembali dompet gas OKB.", "feeUnknown": "Biaya tidak tersedia. Periksa dompet sebelum konfirmasi.", "signed": "Ditandatangani, belum dikirim", "submitted": "Terkirim", "recover": "Pulihkan via hash transaksi pembuatan", "invalidAmount": "Masukkan OKB positif hingga 18 desimal.", "invalidRecipient": "Masukkan alamat penerima valid bukan nol.", "remaining": "Sisa detik","find":"Cari akun","receive":"Terima","original":"Hanya alamat awal. Gunakan Companion di layar kedua.","unverified":"Status jaringan belum diverifikasi","verify":"Coba pulihkan V5 luring dan cocokkan sidik jari.","gas":"Tinjau dan setujui gas di OKX","wait":"Tunggu bukti sukses. Jangan kirim ulang.","expired":"Kedaluwarsa","timeout":"Pemantauan berhenti. Periksa hash sebelum mencoba lagi."},
   "pqUi": {
+    "basic": "Dasar",
+    "frame": "Bingkai QR",
+    "proofOnly": "Bukti lokal tidak mengonfirmasi aktivasi.",
+    "exportOnly": "Berkas diekspor. Pemulihan belum diverifikasi.",
+    "noUpdate": "Tidak ada data terbaru.",
     "setup": "Pengaturan kunci",
     "daily": "Tindakan harian",
     "advanced": "Opsi lanjutan",

@@ -12,18 +12,18 @@
 
 ---
 
-## Current Release: v6.0.40
+## Current Release: v6.0.41
 
-xKey v6.0.40 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
+xKey v6.0.41 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
 
 ### What's New
 
-- - Check dashboard sync status and manage XKeyAccount from the home screen.
-- - Follow clearer steps for offline PQ setup, request review and signed returns. Offline review cannot confirm live network state.
-- - Navigate Companion from the updated header and review receipts. Activity history is local to this browser.
-- - Show local signature verification after a PQ ownership proof is created. This is not on-chain activation.
-- - Separate QR frame controls from the proof continuation step.
-- **Android release metadata:** `versionName 6.0.40`, `versionCode 138`.
+- - Basic groups everyday PQ tasks, while Advanced keeps key changes and attestations separate.
+- - Clearer QR frame labels show what to scan and where to return a signed response.
+- - Local proof does not confirm activation. Exporting a backup does not verify recovery.
+- - Companion receipts now flag missing updates after a timeout.
+- - Settings now registers Keyboard listeners only on supported devices and removes its own listeners on exit.
+- **Android release metadata:** `versionName 6.0.41`, `versionCode 139`.
 ---
 
 ## Core Features

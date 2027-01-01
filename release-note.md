@@ -1,5 +1,5 @@
-- Check dashboard sync status and manage XKeyAccount from the home screen.
-- Follow clearer steps for offline PQ setup, request review and signed returns. Offline review cannot confirm live network state.
-- Navigate Companion from the updated header and review receipts. Activity history is local to this browser.
-- Show local signature verification after a PQ ownership proof is created. This is not on-chain activation.
-- Separate QR frame controls from the proof continuation step.
+- Basic groups everyday PQ tasks, while Advanced keeps key changes and attestations separate.
+- Clearer QR frame labels show what to scan and where to return a signed response.
+- Local proof does not confirm activation. Exporting a backup does not verify recovery.
+- Companion receipts now flag missing updates after a timeout.
+- Settings now registers Keyboard listeners only on supported devices and removes its own listeners on exit.

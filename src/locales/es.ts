@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "Usa dos dispositivos para QR. Mantén el firmante sin conexión.", "rotation": "Tras rotar, comprueba la clave actual en Companion. La dirección original no acredita titularidad.", "guidance": "Solo guía, no verificación", "activity": "Actividad local", "storage": "Historial no disponible. Guarda el hash.", "retry": "Consultar recibo de nuevo", "regenerate": "Regenerar y revisar", "gasMismatch": "Cambia a X Layer 196 y reconecta la cartera de gas OKB.", "feeUnknown": "Comisión no disponible. Comprueba la cartera antes de confirmar.", "signed": "Firmado, sin enviar", "submitted": "Enviado", "recover": "Recuperar con el hash de creación", "invalidAmount": "Introduce OKB positivos con hasta 18 decimales.", "invalidRecipient": "Introduce una dirección válida distinta de cero.", "remaining": "Segundos restantes","find":"Buscar cuenta","receive":"Recibir","original":"Solo la dirección original. Usa Companion en otra pantalla.","unverified":"Estado de red sin verificar","verify":"Prueba la restauración V5 sin conexión y compara huellas.","gas":"Revisa y aprueba el gas en OKX","wait":"Espera el recibo de éxito. No reenvíes.","expired":"Caducado","timeout":"Consulta detenida. Comprueba el hash antes de reintentar."},
   "pqUi": {
+    "basic": "Básico",
+    "frame": "Fotograma QR",
+    "proofOnly": "La prueba local no confirma la activación.",
+    "exportOnly": "Archivo exportado. Restauración sin verificar.",
+    "noUpdate": "Sin datos recientes.",
     "setup": "Configuración de la clave",
     "daily": "Acciones diarias",
     "advanced": "Opciones avanzadas",

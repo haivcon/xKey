@@ -30,7 +30,7 @@ export function PQFrames({ text, t }: { text: string; t: TranslationFn }) {
               set((index + frames.length - 1) % frames.length);
             }}
           >
-            {t('pq.prev')}
+            {t('pq.prev')} · {t('pqUi.frame')}
           </button>
           <span dir="ltr" className="tabular-nums">
             {index + 1} / {frames.length}
@@ -43,7 +43,7 @@ export function PQFrames({ text, t }: { text: string; t: TranslationFn }) {
               set((index + 1) % frames.length);
             }}
           >
-            {t('pq.next')}
+            {t('pq.next')} · {t('pqUi.frame')}
           </button>
           <button type="button" className={control} onClick={() => setPlaying(!playing)}>
             {t(playing ? 'createWallet.vanityPause' : 'activation.resume')}

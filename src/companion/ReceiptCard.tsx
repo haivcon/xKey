@@ -73,7 +73,7 @@ export function ReceiptCard({
         </div>
         <strong aria-live="polite">
           <Icon size={20} />
-          {timedOut ? t('journey.timeout') : t('slip.' + state)}
+          {timedOut ? `${t('pqUi.noUpdate')} · ${t('journey.timeout')}` : t('slip.' + state)}
         </strong>
       </div>
       <div className="tx-body">

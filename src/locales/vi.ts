@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "Dùng hai thiết bị cho QR. Giữ máy ký ngoại tuyến.", "rotation": "Sau khi đổi khóa, kiểm tra khóa hiện tại trên Companion. Địa chỉ gốc không chứng minh quyền sở hữu.", "guidance": "Vị trí hướng dẫn, không phải xác minh", "activity": "Hoạt động cục bộ", "storage": "Không có lịch sử. Hãy giữ mã giao dịch.", "retry": "Kiểm tra lại biên nhận", "regenerate": "Tạo lại và xem xét lại", "gasMismatch": "Chuyển sang X Layer 196 và kết nối lại ví trả phí OKB.", "feeUnknown": "Chưa rõ phí. Kiểm tra trong ví trước khi xác nhận.", "signed": "Đã ký, chưa gửi", "submitted": "Đã gửi", "recover": "Khôi phục bằng mã giao dịch tạo tài khoản", "invalidAmount": "Nhập số OKB dương với tối đa 18 chữ số thập phân.", "invalidRecipient": "Nhập địa chỉ nhận hợp lệ khác địa chỉ không.", "remaining": "Số giây còn lại","find":"Tìm tài khoản","receive":"Nhận","original":"Chỉ tra địa chỉ gốc. Mở Companion trên màn hình thứ hai.","unverified":"Trạng thái mạng chưa xác minh","verify":"Thử khôi phục V5 ngoại tuyến và đối chiếu dấu vân tay.","gas":"Kiểm tra và duyệt phí gas trong OKX","wait":"Chờ biên nhận thành công. Không gửi lại.","expired":"Đã hết hạn","timeout":"Đã dừng kiểm tra. Tra mã giao dịch trước khi thử lại."},
   "pqUi": {
+    "basic": "Cơ bản",
+    "frame": "Khung QR",
+    "proofOnly": "Bằng chứng cục bộ không xác nhận tài khoản đã kích hoạt.",
+    "exportOnly": "Đã xuất tệp, chưa xác minh khả năng khôi phục.",
+    "noUpdate": "Chưa có dữ liệu mới.",
     "setup": "Thiết lập khóa",
     "daily": "Thao tác hằng ngày",
     "advanced": "Tùy chọn nâng cao",

@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "QR erfordert zwei Geräte. Signiergerät offline lassen.", "rotation": "Nach Schlüsselwechsel aktuellen Schlüssel in Companion prüfen. Die ursprüngliche Adresse belegt kein Eigentum.", "guidance": "Nur Anleitung, kein Nachweis", "activity": "Lokale Aktivität", "storage": "Verlauf nicht verfügbar. Hash aufbewahren.", "retry": "Beleg erneut prüfen", "regenerate": "Neu erstellen und prüfen", "gasMismatch": "Zu X Layer 196 wechseln und OKB-Gebührenwallet erneut verbinden.", "feeUnknown": "Gebühr unbekannt. Vor Bestätigung im Wallet prüfen.", "signed": "Signiert, nicht gesendet", "submitted": "Gesendet", "recover": "Mit Erstellungs-Hash wiederherstellen", "invalidAmount": "Positiven OKB-Betrag mit bis zu 18 Nachkommastellen eingeben.", "invalidRecipient": "Gültige Empfängeradresse außer Nulladresse eingeben.", "remaining": "Verbleibende Sekunden","find":"Konto suchen","receive":"Empfangen","original":"Nur Ursprungsadresse. Companion auf zweitem Bildschirm öffnen.","unverified":"Ungeprüfter Netzwerkstand","verify":"V5 offline wiederherstellen und Fingerabdrücke vergleichen.","gas":"Gas in OKX prüfen und bestätigen","wait":"Erfolgsbeleg abwarten. Nicht erneut senden.","expired":"Abgelaufen","timeout":"Abfrage beendet. Erst Transaktionshash prüfen."},
   "pqUi": {
+    "basic": "Grundlagen",
+    "frame": "QR-Einzelbild",
+    "proofOnly": "Der lokale Nachweis bestätigt keine Aktivierung.",
+    "exportOnly": "Datei exportiert. Wiederherstellung nicht geprüft.",
+    "noUpdate": "Keine aktuellen Daten.",
     "setup": "Schlüssel einrichten",
     "daily": "Tägliche Aufgaben",
     "advanced": "Erweiterte Optionen",

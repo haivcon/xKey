@@ -19,7 +19,7 @@ const source = (name) => readFileSync(new URL(`../src/components/${name}.tsx`, i
 async function checkContracts() {
 const panels = source('XLayerPQ') + source('PQCold');
 assert.ok(en.pqUi?.menu, 'PQ task menu missing');
-for (const key of ['setup', 'daily', 'advanced', 'changeKey', 'localOnly', 'mlNote', 'slhNote',
+for (const key of ['basic', 'frame', 'proofOnly', 'exportOnly', 'noUpdate', 'setup', 'daily', 'advanced', 'changeKey', 'localOnly', 'mlNote', 'slhNote',
   'scanRequest', 'reviewRequest', 'scanReturn', 'signedReturn', 'openExisting']) {
   assert.ok(en.pqUi[key], `Missing guidance: ${key}`);
 }
@@ -275,6 +275,25 @@ async function exercise(locale, isMobile, colorScheme) {
     await expect(page.getByText(dict.journey.original, { exact: false })).toBeVisible();
     await expect(button(dict.journey.receive)).toBeDisabled();
     await layout();
+    if (isMobile) {
+      await page.goto(origin + '/account?picker');
+      await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+      for (const width of [360, 390, 412, 480]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(page.getByText(dict.pqUi.basic, {exact:true})).toBeVisible();
+        await layout();
+        await page.locator('[data-task="open"]').click();
+        await expect(page.locator('input:checked')).toHaveCount(0);
+        await page.getByRole('radio').first().check();
+        await button(dict.pq.choose).click();
+        await expect(page.getByText(dict.activation.unknown, {exact:false}).first()).toBeVisible();
+        await layout();
+        await page.getByText(dict.pqUi.advanced, {exact:true}).click();
+        await expect(page.locator('[data-task="attest"]')).toBeVisible();
+        await layout();
+        await button(dict.pqUi.changeKey).first().click();
+      }
+    }
     if (locale === 'en' && !isMobile && colorScheme === 'light') {
       await page.goto(origin + '/account?picker');
       await button(dict.companion.urlQr).click();

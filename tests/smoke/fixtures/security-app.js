@@ -1,5 +1,43 @@
 import { expect } from '@playwright/test';
 
+export async function guardRuntime(page) {
+  const failures = new Set();
+  const record = (source, message, frames = []) => {
+    const code = /maximum update depth/i.test(message) ? 'depth' :
+      /keyboard.*(?:web|not implemented|unavailable)/i.test(message) ? 'keyboard' : null;
+    if (!code && source === 'console') return;
+    const locations = frames.filter(frame => frame.url.includes('/src/'))
+      .map(frame => `${frame.url.split('?')[0].split('/').pop()}:${frame.lineNumber + 1}`);
+    failures.add([source, code || 'unexpected', ...locations].join(' '));
+  };
+  page.on('pageerror', error => record('pageerror', error.message));
+  page.on('console', msg => {
+    if (['warning', 'error'].includes(msg.type())) record('console', msg.text());
+  });
+  const session = await page.context().newCDPSession(page);
+  session.on('Runtime.consoleAPICalled', event => {
+    if (['warning', 'error'].includes(event.type)) {
+      record('console', event.args.map(arg => arg.value).join(' '), event.stackTrace?.callFrames);
+    }
+  });
+  await session.send('Runtime.enable');
+  await page.addInitScript(() => {
+    window.runtimeRejections = [];
+    window.addEventListener('unhandledrejection', event => {
+      window.runtimeRejections.push(/keyboard/i.test(event.reason?.message) ? 'keyboard' : 'unexpected');
+    });
+    window.commits = 0;
+    window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+      renderers: new Map(), supportsFiber: true, inject: () => 1, onCommitFiberRoot: () => window.commits++,
+      onCommitFiberUnmount() {}, onPostCommitFiberRoot() {},
+    };
+  });
+  return async () => {
+    const rejected = await page.evaluate(() => window.runtimeRejections);
+    expect([...failures, ...rejected]).toEqual([]);
+  };
+}
+
 export const TEST_PIN = '135790';
 export const pinScreen = page => page.getByRole('heading', { name: 'Enter PIN', exact: true });
 export async function enterPin(page, pin = TEST_PIN) {

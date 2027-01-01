@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "QR には端末が2台必要です。署名端末はオフラインにしてください。", "rotation": "鍵の変更後は Companion で現在の鍵を確認してください。元のアドレスは所有の証明になりません。", "guidance": "ガイド位置のみ、未検証", "activity": "端末の履歴", "storage": "履歴を利用できません。ハッシュを保管してください。", "retry": "レシートを再確認", "regenerate": "再生成して再確認", "gasMismatch": "X Layer 196 に切り替え、OKB 手数料ウォレットを再接続してください。", "feeUnknown": "手数料不明。確定前にウォレットで確認してください。", "signed": "署名済み、未送信", "submitted": "送信済み", "recover": "作成取引ハッシュで復元", "invalidAmount": "正の OKB を小数点以下18桁以内で入力してください。", "invalidRecipient": "有効なゼロ以外の受取先を入力してください。", "remaining": "残り秒数","find":"アカウントを検索","receive":"受取","original":"元のアドレスのみ。別画面で Companion を開いてください。","unverified":"未検証のネットワーク情報","verify":"オフラインで V5 の復元を試し、指紋を照合してください。","gas":"OKX でガス代を確認して承認","wait":"成功のレシートを待ち、再送しないでください。","expired":"期限切れ","timeout":"照会停止。再試行前にハッシュを確認してください。"},
   "pqUi": {
+    "basic": "基本",
+    "frame": "QRフレーム",
+    "proofOnly": "ローカルの証明だけでは有効化を確認できません。",
+    "exportOnly": "ファイルをエクスポートしました。復元は未確認です。",
+    "noUpdate": "最新のデータはありません。",
     "setup": "鍵の設定",
     "daily": "日常の操作",
     "advanced": "詳細オプション",

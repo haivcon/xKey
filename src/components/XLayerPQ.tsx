@@ -18,7 +18,7 @@ import {
 import { LocalKeyChoice, PQSelector, PQStep } from './PQSelector';
 import { PQFrames } from './qr/PQFrames';
 import { PQCold } from './PQCold';
-import type { Sync } from '../features/pq/v2';
+import { mainnetFactory, type Sync } from '../features/pq/v2';
 import { Preferences } from '@capacitor/preferences';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useT } from '../contexts/LanguageContext';
@@ -414,12 +414,12 @@ export default function XLayerPQ({
           </button>
         </div>
       )}
+      {home && <h4 className="font-semibold">{t('pqUi.basic')}</h4>}
       {identity && task === 'tools' && <AccountManager key={selected} selected={selected} identity={identity}
         decoy={decoy} vault={vault} go={navigate} exported={exported} proof={proof} advance={advance}
         onAdvance={() => setAdvance(undefined)} onSend={binding => {
           navigate('sync');
           setSend(binding);
-          choose(true);
         }} />}
       {send && <div className="space-y-2">
         <strong>{t('pq.transfer')} · {t('pq.mainnet')} (196)</strong>
@@ -427,15 +427,19 @@ export default function XLayerPQ({
         <Notice variant="warning">{t('journey.unverified')} {t('journey.rotation')}</Notice>
         <p>{t(packet ? 'companion.sendHelp' : 'companion.signHelp')}</p>
       </div>}
-      {(task === 'sync' || task === 'proof' || task === 'public') && <p>{t('journey.singleDevice')}</p>}
+      {(task === 'proof' || task === 'public') && <p>{t('journey.singleDevice')}</p>}
       {task === 'menu' ? (
         <>
+          {!keys.length && <p>{t('pqUi.empty')}</p>}
           {keys.length > 0 && action('open', true)}
           <div className="grid gap-2 sm:grid-cols-2">
             {action('create', !keys.length)}
-            {action('restore', !keys.length)}
+            {action('restore')}
           </div>
-          {action('verify')}
+          <details>
+            <summary className="cursor-pointer py-3 font-semibold marker:text-brand-400">{t('pqUi.advanced')}</summary>
+            {action('verify')}
+          </details>
         </>
       ) : task === 'tools' ? (
         <>
@@ -449,15 +453,19 @@ export default function XLayerPQ({
           </section>
           <section className="space-y-2">
             <h4 className="font-semibold">{t('pqUi.daily')}</h4>
-            {action('sync', true)}
-            <div className="grid gap-2 sm:grid-cols-2">
-              {action('public')}
-              {action('attest')}
-            </div>
+            {action('sync')}
+            {action('public')}
           </section>
           <details>
-            <summary className="font-semibold marker:text-brand-400">{t('pqUi.advanced')}</summary>
+            <summary className="cursor-pointer py-3 font-semibold marker:text-brand-400">{t('pqUi.advanced')}</summary>
+            <p>{t('journey.rotation')}</p>
+            <button type="button" className={secondary} onClick={() => navigate('menu')}>
+              {t('pqUi.changeKey')} · {t('pqUi.other')}
+            </button>
+            {action('attest')}
             {action('transfer')}
+            <p>{t('companion.factory')} · {t('pq.mainnet')} (196)</p>
+            <p dir="ltr" className="break-all select-text font-mono text-xs">{mainnetFactory}</p>
           </details>
         </>
       ) : !packet && !(task === 'sync' && chosen) ? (
@@ -558,14 +566,14 @@ export default function XLayerPQ({
           )}
         </div>
       )}
-      {(task === 'transfer' || task === 'sync') && !send && !review && !packet && (
+      {(task === 'transfer' || task === 'sync') && !review && !packet && (
         <>
           <p>{t('pqUi.network')}</p>
           <PQSelector<Chain>
             label={t('createWallet.network')}
             value={chosen ? chain : undefined}
             options={[
-              { value: TESTNET, title: t('pq.testnet'), note: t('pqUi.test') },
+              ...(!send ? [{ value: TESTNET, title: t('pq.testnet'), note: t('pqUi.test') } as const] : []),
               { value: MAINNET, title: t('pq.mainnet'), note: t('pqUi.real') },
             ]}
             onChange={(value) => {
@@ -635,6 +643,7 @@ export default function XLayerPQ({
                 : 'pq.share'
             )}
           </Notice>
+          <p>{t(proofReady ? 'pqUi.proofOnly' : 'journey.signed')}</p>
           {task === 'sync' && !proofReady && packetChain && (
             <strong role="status">{t('pqUi.signedReturn')}</strong>
           )}

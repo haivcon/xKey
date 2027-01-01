@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "QR에 기기 두 대가 필요합니다. 서명 기기는 오프라인으로 유지하세요.", "rotation": "교체 후 Companion에서 현재 키를 확인하세요. 원래 주소는 소유권 증명이 아닙니다.", "guidance": "안내 위치이며 검증이 아닙니다", "activity": "로컬 활동", "storage": "기록을 사용할 수 없습니다. 해시를 보관하세요.", "retry": "영수증 다시 확인", "regenerate": "다시 생성하고 검토", "gasMismatch": "X Layer 196으로 전환하고 OKB 수수료 지갑을 다시 연결하세요.", "feeUnknown": "수수료 미확인. 확정 전 지갑에서 확인하세요.", "signed": "서명됨, 미제출", "submitted": "제출됨", "recover": "생성 거래 해시로 복구", "invalidAmount": "양수 OKB를 소수점 이하 18자리까지 입력하세요.", "invalidRecipient": "유효한 영 주소가 아닌 수신 주소를 입력하세요.", "remaining": "남은 초","find":"계정 찾기","receive":"받기","original":"원래 주소만 확인합니다. 두 번째 화면에서 Companion을 여세요.","unverified":"미검증 네트워크 상태","verify":"오프라인에서 V5 복원을 시도하고 지문을 비교하세요.","gas":"OKX에서 가스비 확인 및 승인","wait":"성공 영수증을 기다리세요. 재전송하지 마세요.","expired":"만료됨","timeout":"조회 중단. 재시도 전에 해시를 확인하세요."},
   "pqUi": {
+    "basic": "기본",
+    "frame": "QR 프레임",
+    "proofOnly": "로컬 증명만으로는 활성화를 확인할 수 없습니다.",
+    "exportOnly": "파일을 내보냈습니다. 복구는 검증되지 않았습니다.",
+    "noUpdate": "최신 데이터가 없습니다.",
     "setup": "키 설정",
     "daily": "일상 작업",
     "advanced": "고급 옵션",

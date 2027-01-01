@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { ArrowLeft, BadgeInfo, Database, ExternalLink, FileText, GitBranch, Palette, ShieldCheck } from 'lucide-react';
 import { useT } from '../contexts/LanguageContext';
 import { hapticTap } from '../utils/haptics';
@@ -40,14 +41,29 @@ export default function SettingsScreen({ aesKey, onBack, onWipe, onImport }: Set
     ];
 
     useEffect(() => {
-        import('@capacitor/keyboard').then(({ Keyboard }) => {
-            Keyboard.addListener('keyboardWillShow', () => setIsKeyboardVisible(true));
-            Keyboard.addListener('keyboardWillHide', () => setIsKeyboardVisible(false));
-        }).catch(() => {});
+        if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('Keyboard')) return;
+        let disposed = false;
+        const handles: PluginListenerHandle[] = [];
+        const remove = async (handle: PluginListenerHandle) => {
+            try { await handle.remove(); }
+            catch { console.error('Settings keyboard listener removal failed'); }
+        };
+        const listen = async (visible: boolean) => {
+            try {
+                const { Keyboard } = await import('@capacitor/keyboard');
+                if (disposed) return;
+                const update = () => { if (!disposed) setIsKeyboardVisible(visible); };
+                const handle = visible ? await Keyboard.addListener('keyboardWillShow', update)
+                    : await Keyboard.addListener('keyboardWillHide', update);
+                if (disposed) void remove(handle);
+                else handles.push(handle);
+            } catch { console.error('Settings keyboard listener registration failed'); }
+        };
+        void listen(true);
+        void listen(false);
         return () => {
-            import('@capacitor/keyboard').then(({ Keyboard }) => {
-                Keyboard.removeAllListeners();
-            }).catch(() => {});
+            disposed = true;
+            handles.forEach(handle => void remove(handle));
         };
     }, []);
 

@@ -2,6 +2,23 @@
 
 All notable changes to xKey are summarized here. Older details are intentionally compact so the current release remains easy to audit.
 
+## [6.0.41] - 2027-01-01
+
+### Release Notes
+
+- - Basic groups everyday PQ tasks, while Advanced keeps key changes and attestations separate.
+- - Clearer QR frame labels show what to scan and where to return a signed response.
+- - Local proof does not confirm activation. Exporting a backup does not verify recovery.
+- - Companion receipts now flag missing updates after a timeout.
+- - Settings now registers Keyboard listeners only on supported devices and removes its own listeners on exit.
+
+### Release Metadata
+
+- `package.json`: `6.0.41`
+- `package-lock.json`: `6.0.41`
+- Android `versionName`: `6.0.41`
+- Android `versionCode`: `139`
+
 ## [6.0.40] - 2027-01-01
 
 ### Release Notes

@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import process from 'node:process';
-import { enterPin, openGenerate, pinScreen, setupSecurityApp } from './fixtures/security-app.js';
+import { enterPin, guardRuntime, openGenerate, pinScreen, setupSecurityApp } from './fixtures/security-app.js';
 
 // Compute the Mainnet expectation independently of the UI, using its bundled init code.
 const mainnetFactory = '0x6f5e694251A6239249Cf23a23856b43703c40000';
@@ -52,7 +52,8 @@ for (const theme of ['light', 'dark']) {
     await panel.getByText('Pause', { exact: true }).click();
     const position = panel.getByText(/^\d+ \/ \d+$/);
     const before = await position.innerText();
-    await panel.getByText('Next', { exact: true }).click();
+    await expect(panel.getByText('Local proof does not confirm activation.')).toBeVisible();
+    await panel.getByText('Next · QR frame', { exact: true }).click();
     await expect(position).not.toHaveText(before);
     expect(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   });
@@ -63,6 +64,28 @@ const pqPanel = async (page) => {
   await page.getByRole('button', { name: /Offline PQ keys/i }).click();
   return page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
 };
+
+test('Basic guides a fresh key and Advanced retains the same selection', async ({ page }) => {
+  const check = await guardRuntime(page);
+  const panel = await pqPanel(page);
+  await expect(panel.getByText('Basic', { exact: true })).toBeVisible();
+  await expect(panel.locator('[data-task="open"]')).toHaveCount(0);
+  await expect(panel.locator('[data-task="restore"]')).toBeVisible();
+  await prepareKey(panel);
+  await panel.getByText('Generate and test a key').click();
+  const fingerprint = panel.locator('p[dir="ltr"]').first();
+  const id = await fingerprint.innerText();
+  const advanced = panel.getByText('Advanced options', { exact:true });
+  await expect(panel.locator('[data-task="attest"]')).toBeHidden();
+  await advanced.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.locator('[data-task="attest"]')).toBeVisible();
+  await advanced.click();
+  expect(await fingerprint.innerText() === id).toBe(true);
+  await openSync(panel);
+  await expect(advanced).toHaveCount(0);
+  await check();
+});
 
 test('PQ backup round trip in an empty, isolated vault', async ({ page, browser }) => {
   test.setTimeout(90000);
@@ -227,6 +250,7 @@ test('a PQ-only vault reopens after lock and checks the exact V4 file offline', 
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
   const v4 = panel;
+  await panel.getByText('Advanced options', { exact: true }).click();
   await panel.getByText('Sign your encrypted wallet file.').click();
   const sample = await createPortableBackupText([], null, randomBytes(24).toString('hex') + 'Z!');
   const file = {
@@ -241,6 +265,7 @@ test('a PQ-only vault reopens after lock and checks the exact V4 file offline', 
   const sidecar = await download;
   await panel.getByRole('button', { name: 'Choose a task' }).click();
   await panel.getByRole('button', { name: 'Change key', exact: true }).last().click();
+  await panel.getByText('Advanced options', { exact: true }).click();
   await panel.getByText('Check a wallet file without opening a key.').click();
   await original.setInputFiles(file);
   await v4
@@ -336,11 +361,14 @@ test('existing encrypted wallets survive PQ use and a restart', async ({ page })
   expect(await walletSnapshot()).toEqual(before);
 });
 
-test('V2 status cannot authorize an action and mainnet requires offline approval', async ({ page }) => {
+for (const realTime of [false, true]) {
+const suffix = realTime ? ' (real clock)' : '';
+test('V2 status cannot authorize an action and mainnet requires offline approval' + suffix, async ({ page }) => {
   test.setTimeout(90000);
-  await page.clock.install();
+  const check = await guardRuntime(page);
+  if (!realTime) await page.clock.install();
   const panel = await pqPanel(page);
-  await page.clock.pauseAt(Date.now());
+  if (!realTime) await page.clock.pauseAt(Date.now());
   await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
   await panel.getByText('Share only the public key with the online device.').click();
@@ -441,13 +469,15 @@ test('V2 status cannot authorize an action and mainnet requires offline approval
   expect(packet.request).toEqual(req);
   expect(packet.signature.length).toBe(2 + 3309 * 2);
   await file.delete();
+  await check();
 });
 
-test('V2 replacement selected only on the offline signer and signed by both keys', async ({ page }) => {
+test('V2 replacement selected only on the offline signer and signed by both keys' + suffix, async ({ page }) => {
   test.setTimeout(90000);
-  await page.clock.install();
+  const check = await guardRuntime(page);
+  if (!realTime) await page.clock.install();
   const panel = await pqPanel(page);
-  await page.clock.pauseAt(Date.now());
+  if (!realTime) await page.clock.pauseAt(Date.now());
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
   const create = panel.getByText('Generate and test a key');
@@ -506,4 +536,6 @@ test('V2 replacement selected only on the offline signer and signed by both keys
   expect(packet.acceptance.length).toEqual(6620);
   expect(packet.signature.length).toEqual(6620);
   expect(packet.nextPk.length).toEqual(3906);
+  await check();
 });
+}

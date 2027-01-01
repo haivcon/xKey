@@ -128,6 +128,11 @@ export default {
   },
   "journey": {"singleDevice": "扫码需要两台设备。签名设备须保持离线。", "rotation": "轮换后请在 Companion 核对当前密钥。原地址不能证明所有权。", "guidance": "仅为指南进度，并非验证", "activity": "本地活动", "storage": "历史记录不可用。请保存交易哈希。", "retry": "重新查询回执", "regenerate": "重新生成并审核", "gasMismatch": "请切换到 X Layer 196 并重新连接支付 OKB 手续费的钱包。", "feeUnknown": "暂无费用估算。确认前请在钱包中核对。", "signed": "已签名，未提交", "submitted": "已提交", "recover": "通过创建交易哈希恢复", "invalidAmount": "请输入正数 OKB，最多 18 位小数。", "invalidRecipient": "请输入有效的非零收款地址。", "remaining": "剩余秒数","find":"查找账户","receive":"接收","original":"仅检查原始地址。请在另一屏幕打开 Companion。","unverified":"未验证的网络快照","verify":"离线试恢复 V5 并比对指纹。","gas":"在 OKX 核对并批准燃气费","wait":"等待成功回执，请勿重发。","expired":"已过期","timeout":"已停止查询。重试前请检查交易哈希。"},
   "pqUi": {
+    "basic": "基础",
+    "frame": "二维码帧",
+    "proofOnly": "本地证明无法确认账户已激活。",
+    "exportOnly": "文件已导出，尚未验证能否恢复。",
+    "noUpdate": "暂无最新数据。",
     "setup": "密钥设置",
     "daily": "日常操作",
     "advanced": "高级选项",
