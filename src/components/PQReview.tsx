@@ -53,7 +53,7 @@ export function PQReview({
         </dl>
       </TechnicalDetails>
       <strong>{t(s.deployed ? 'companion.deployed' : 'companion.missing')}</strong>
-      {s.deployed && s.epoch !== '0' && <Notice variant="warning">{t('companion.rotated')}</Notice>}
+      {s.deployed && s.epoch !== '0' && <Notice variant="warning">{t('companion.rotated')} {t('journey.rotation')}</Notice>}
       {a.kind === 'revokeMessages' ? (
         <Notice variant="danger">
           <strong>{t('companion.revoke')}</strong>

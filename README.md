@@ -12,17 +12,18 @@
 
 ---
 
-## Current Release: v6.0.39
+## Current Release: v6.0.40
 
-xKey v6.0.39 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
+xKey v6.0.40 is the current synchronized web and Android release. This release updates the app version metadata, Android build metadata, documentation, and release automation notes used for GitHub Releases.
 
 ### What's New
 
-- Open X Layer from Home and follow five steps to activate a smart wallet.
-- Scan a proof QR directly in Companion, verify ownership and check the receipt after confirming in OKX.
-- Improved light and dark themes, QR controls and guidance in 15 languages.
-- Existing wallets and backup formats are unchanged. Save a separate V5 backup for each PQ key. Smart accounts remain experimental and unaudited.
-- **Android release metadata:** `versionName 6.0.39`, `versionCode 137`.
+- - Check dashboard sync status and manage XKeyAccount from the home screen.
+- - Follow clearer steps for offline PQ setup, request review and signed returns. Offline review cannot confirm live network state.
+- - Navigate Companion from the updated header and review receipts. Activity history is local to this browser.
+- - Show local signature verification after a PQ ownership proof is created. This is not on-chain activation.
+- - Separate QR frame controls from the proof continuation step.
+- **Android release metadata:** `versionName 6.0.40`, `versionCode 138`.
 ---
 
 ## Core Features

@@ -1,8 +1,10 @@
-﻿import { ArrowLeft, Wallet, TrendingUp, AlertCircle, KeyRound, Link } from 'lucide-react';
+﻿import { ArrowLeft, Wallet, TrendingUp, AlertCircle, KeyRound, Link, Download, Send, RefreshCw } from 'lucide-react';
 import { useLanguage, useT } from '../contexts/LanguageContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { formatAssetValue, formatCompactAmount, parseAmount } from '../utils/amountFormat';
 import type { Wallet as WalletType } from '../types';
+import { getDashboardStatus } from '../features/dashboard/status';
+import type { DashboardSyncState } from '../features/dashboard/sync';
 
 type DistributionValue = {
     count: number;
@@ -13,13 +15,18 @@ type DashboardViewProps = {
     wallets: WalletType[];
     onBack: () => void;
     assetUnit?: string;
+    onReceive?: () => void;
+    onSync?: () => Promise<void>;
+    syncState?: DashboardSyncState;
 };
 
-export default function DashboardView({ wallets, onBack, assetUnit = '$' }: DashboardViewProps) {
+export default function DashboardView({ wallets, onBack, assetUnit = '$', onReceive, onSync, syncState = 'idle' }: DashboardViewProps) {
     const t = useT();
     const { lang } = useLanguage();
     const { privacyMode, compactBalance } = useTheme();
     const maskValue = (value: string) => privacyMode ? '••••••' : value;
+    const status = getDashboardStatus(wallets);
+    const hasRecordedBalance = status.balance === 'not-synchronized';
 
     // Folder distribution
     const folderMap: Record<string, DistributionValue> = {};
@@ -89,6 +96,28 @@ export default function DashboardView({ wallets, onBack, assetUnit = '$' }: Dash
             </header>
 
             <div className="max-w-[140rem] w-full mx-auto space-y-6">
+                <section className="glass-card border border-surface-700 p-4" aria-label={t('dashboard.title')}>
+                    <div className="grid grid-cols-3 gap-2">
+                        <button type="button" onClick={onReceive} disabled={!onReceive}
+                            className="flex items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-3 text-sm font-semibold text-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">
+                            <Download size={17} /> {t('dashboard.receive')}
+                        </button>
+                        <button type="button" disabled aria-disabled="true"
+                            title="Sending is not supported by the current xKey flows"
+                            className="flex items-center justify-center gap-2 rounded-lg border border-surface-700 bg-surface-800 px-3 py-3 text-sm font-semibold text-surface-400 disabled:cursor-not-allowed disabled:opacity-70">
+                            <Send size={17} /> {t('dashboard.send')}
+                        </button>
+                        <button type="button" disabled={!onSync || syncState === 'loading'} onClick={() => void onSync?.()} aria-busy={syncState === 'loading'}
+                                                    className="flex items-center justify-center gap-2 rounded-lg border border-surface-700 bg-surface-800 px-3 py-3 text-sm font-semibold text-surface-400 disabled:cursor-not-allowed disabled:opacity-70">
+                                                    <RefreshCw size={17} /> {syncState === 'loading' ? t('dashboard.syncing') : t('dashboard.sync')}
+                                                </button>
+                    </div>
+                    <div className="mt-4 grid gap-2 text-xs text-surface-400 sm:grid-cols-3">
+                        <p><span className="text-surface-500">{t('dashboard.balanceStatus')}</span> {status.balance === 'not-synchronized' ? t('dashboard.balanceLocal') : t('dashboard.notRecorded')}</p>
+                        <p><span className="text-surface-500">{t('dashboard.lastSync')}</span> {status.lastSync === 'available' ? t('dashboard.synchronized') : syncState === 'error' ? t('dashboard.syncError') : t('dashboard.notSynchronized')}</p>
+                        <p><span className="text-surface-500">{t('dashboard.backupStatus')}</span> {status.backup === 'available' ? t('dashboard.backupRecorded') : t('dashboard.notRecorded')}</p>
+                    </div>
+                </section>
 
                 {/* Stats Grid */}
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -281,7 +310,7 @@ export default function DashboardView({ wallets, onBack, assetUnit = '$' }: Dash
                 {/* Total */}
                 <div className="glass-card dashboard-card-enter dashboard-total-glow p-6 border border-brand-500/20 bg-brand-500/5" style={{ animationDelay: '720ms' }}>
                     <p className="text-surface-400 text-xs uppercase tracking-wider mb-1">{t('dashboard.totalValue')}</p>
-                    <p className={`text-3xl font-bold text-white ${privacyMode ? 'privacy-mask-text' : ''}`}>{privacyMode ? '••••••' : (compactBalance ? formatCompactAmount(totalBalance, assetUnit, lang) : formatAssetValue(totalBalance, assetUnit))}</p>
+                    <p className={`text-3xl font-bold text-white ${privacyMode ? 'privacy-mask-text' : ''}`}>{privacyMode ? '••••••' : (hasRecordedBalance ? (compactBalance ? formatCompactAmount(totalBalance, assetUnit, lang) : formatAssetValue(totalBalance, assetUnit)) : t('dashboard.notRecorded'))}</p>
                 </div>
             </div>
         </div>

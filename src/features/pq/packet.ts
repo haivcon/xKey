@@ -1,4 +1,4 @@
-import { formatEther, getAddress, getBytes, hexlify, isHexString } from 'ethers';
+import { formatEther, getAddress, getBytes, hexlify, isHexString, keccak256 } from 'ethers';
 import { algorithm, digest } from './signatures';
 import { Assembler } from './frames';
 import { inspectV2 } from './v2';
@@ -15,6 +15,35 @@ import {
   transferDetails,
   verifier,
 } from './protocol';
+
+export type OfflineTransactionReview = {
+  chainId: number;
+  to: string;
+  recipient: string;
+  amount: string;
+  nonce: string;
+  data: string;
+  inputHash?: string;
+  stale?: boolean;
+  replayed?: boolean;
+};
+
+/** Compare an offline review package with the locally expected transaction without signing or sending. */
+export function validateOfflineTransactionReview(
+  actual: OfflineTransactionReview,
+  expected: OfflineTransactionReview
+) {
+  check(!actual.stale && !actual.replayed && !expected.stale && !expected.replayed);
+  check(actual.chainId === expected.chainId);
+  check(getAddress(actual.to) === getAddress(expected.to));
+  check(getAddress(actual.recipient) === getAddress(expected.recipient));
+  check(actual.amount === expected.amount && actual.nonce === expected.nonce);
+  check(actual.data.toLowerCase() === expected.data.toLowerCase() && isHexString(actual.data));
+  const actualHash = keccak256(actual.data);
+  check(!actual.inputHash || actual.inputHash.toLowerCase() === actualHash.toLowerCase());
+  check(!expected.inputHash || expected.inputHash.toLowerCase() === actualHash.toLowerCase());
+  return { ok: true as const, inputHash: actualHash };
+}
 
 // Verification on the companion device never needs the vault or a secret.
 export function inspectPacket(raw: string, expectedChain: Chain = MAINNET, cachedKey = '0x') {

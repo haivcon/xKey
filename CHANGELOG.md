@@ -2,6 +2,23 @@
 
 All notable changes to xKey are summarized here. Older details are intentionally compact so the current release remains easy to audit.
 
+## [6.0.40] - 2027-01-01
+
+### Release Notes
+
+- - Check dashboard sync status and manage XKeyAccount from the home screen.
+- - Follow clearer steps for offline PQ setup, request review and signed returns. Offline review cannot confirm live network state.
+- - Navigate Companion from the updated header and review receipts. Activity history is local to this browser.
+- - Show local signature verification after a PQ ownership proof is created. This is not on-chain activation.
+- - Separate QR frame controls from the proof continuation step.
+
+### Release Metadata
+
+- `package.json`: `6.0.40`
+- `package-lock.json`: `6.0.40`
+- Android `versionName`: `6.0.40`
+- Android `versionCode`: `138`
+
 ## [6.0.39] - 2026-12-31
 
 ### Release Notes

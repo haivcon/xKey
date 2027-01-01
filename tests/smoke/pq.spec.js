@@ -1,3 +1,11 @@
+async function prepareKey(panel, dark = false) {
+  await panel.getByText('Choose an algorithm for a separate key.').click();
+  await panel.getByRole('radio', { name: dark ? /SLH-DSA/ : /ML-DSA/ }).check();
+}
+async function openSync(panel) {
+  await panel.getByText('Read a request from the online device and review it here.').click();
+  await panel.getByRole('radio', { name: /Real funds/ }).check();
+}
 import { readFileSync } from 'node:fs';
 import { AbiCoder, getCreate2Address, keccak256, concat, ZeroHash } from 'ethers';
 import { createPortableBackupText } from '../../src/utils/backup/backupCrypto.ts';
@@ -31,10 +39,15 @@ for (const theme of ['light', 'dark']) {
     if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]'))) {
       await page.context().setOffline(true);
     }
-    if (theme === 'dark') await panel.locator('select').first().selectOption('SLH-DSA-SHA2-128s');
+    await prepareKey(panel, theme === 'dark');
     await panel.getByText('Generate and test a key').click();
-    await expect(panel.getByText('Save public key')).toBeVisible({ timeout: 30000 });
-    await panel.getByText('Create proof of ownership QR').click();
+    await panel.getByText('Share only the public key with the online device.').click();
+    await expect(panel.getByText('Save public key')).toBeVisible({
+      timeout: 30000,
+    });
+    await panel.getByRole('button', { name: 'Choose a task' }).click();
+    await panel.getByText('Create a public proof for activation.').click();
+    await panel.getByRole('button', { name: 'Create proof of ownership QR' }).click();
     await expect(panel.getByText('Test signature verified locally')).toBeVisible({ timeout: 30000 });
     await panel.getByText('Pause', { exact: true }).click();
     const position = panel.getByText(/^\d+ \/ \d+$/);
@@ -55,18 +68,19 @@ test('PQ backup round trip in an empty, isolated vault', async ({ page, browser 
   test.setTimeout(90000);
   const panel = await pqPanel(page);
   const password = randomBytes(24).toString('hex') + 'Z!';
+  await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
-  const fingerprint = (await panel.locator('p[dir="ltr"]').first().innerText()).split(' · ')[1];
-  await panel.locator('summary').filter({ hasText: 'V5' }).click();
+  const fingerprint = (await panel.locator('p[dir="ltr"]').first().innerText()).trim();
+  await panel.getByText('Protect this key with a separate password.').click();
   await panel.locator('input[type="password"]').first().fill(password);
   await panel.locator('input[type="password"]').last().fill(password);
   const download = page.waitForEvent('download');
-  await panel.getByText('Export encrypted key').click();
+  await panel.getByRole('button', { name: 'Export encrypted key' }).click();
   const encrypted = await download;
   const other = await browser.newContext();
   try {
     const target = await pqPanel(await other.newPage());
-    await target.locator('summary').filter({ hasText: 'V5' }).click();
+    await target.getByText('Use a V5 file, password and trusted fingerprint.').click();
     await target
       .locator('input[type="file"]')
       .first()
@@ -77,12 +91,15 @@ test('PQ backup round trip in an empty, isolated vault', async ({ page, browser 
     await pass.fill(password + '?');
     await target.getByRole('button', { name: 'Verify and restore' }).click();
     await expect(target.getByRole('status')).toContainText('Operation failed');
-    await expect(target.locator('select')).toHaveCount(1);
+    expect(await target.evaluate(() => Object.keys(localStorage).some((k) => k.includes('xkey_pq5_')))).toBe(
+      false
+    );
     await pass.fill(password);
     await target.getByRole('button', { name: 'Verify and restore' }).click();
-    await expect(target.getByRole('status')).toContainText('Key restored');
+    await expect(target.getByText('Key restored and tested.')).toBeVisible();
     expect((await target.locator('p[dir="ltr"]').first().innerText()).endsWith(fingerprint)).toBeTruthy();
-    await target.getByText('Create proof of ownership QR').click();
+    await target.getByText('Create a public proof for activation.').click();
+    await target.getByRole('button', { name: 'Create proof of ownership QR' }).click();
     await expect(target.getByRole('status')).toContainText('verified locally');
   } finally {
     await other.close();
@@ -94,6 +111,7 @@ test('sensitive PIN cancellation leaves storage untouched', async ({ page }) => 
   const panel = await pqPanel(page);
   // Disposable browser only. The cancellation test never submits a PIN.
   await page.evaluate(() => localStorage.setItem('CapacitorStorage.xkey_sensitive_pin_hash', 'mock-enabled'));
+  await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
   const prompt = page.getByRole('dialog', { name: 'Secondary PIN' });
   await expect(prompt).toBeVisible();
@@ -126,7 +144,7 @@ test('locking terminates the active PQ worker and clears approval state', async 
       }
     };
   });
-  await panel.locator('select').first().selectOption('SLH-DSA-SHA2-128s');
+  await prepareKey(panel, true);
   await panel.getByText('Generate and test a key').click();
   await expect.poll(() => page.evaluate(() => window.pqStarted)).toBe(true);
   await page.clock.fastForward(62000);
@@ -140,18 +158,28 @@ test('locking terminates the active PQ worker and clears approval state', async 
   );
 });
 
-test('offline OKB signing defaults to mainnet and asks again for mainnet', async ({ page }) => {
+test('offline OKB signing requires network selection and asks again for mainnet', async ({ page }) => {
   test.setTimeout(90000);
   const panel = await pqPanel(page);
+  await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
-  const transfer = panel.locator('details').filter({ hasText: 'Sign OKB transfer' });
-  await transfer.locator('summary').click();
-  const network = transfer.getByRole('combobox');
-  await expect(network).toHaveValue('196');
+  const transfer = panel;
+  const openTransfer = async () => {
+    await panel.getByText('Advanced options', { exact: true }).click();
+    await panel.getByText('Enter OKB transfer details manually.').click();
+    await expect(panel.getByRole('radio')).toHaveCount(2);
+    await expect(panel.locator('input[type=radio]:checked')).toHaveCount(0);
+  };
+  await openTransfer();
+
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
   for (const chain of [1952, 196]) {
-    await network.selectOption(String(chain));
+    await transfer
+      .getByRole('radio', {
+        name: chain === 196 ? /Real funds/ : /Test funds only/,
+      })
+      .check();
     await transfer.getByLabel('Account contract').fill('0x' + '1'.repeat(40));
     await transfer.getByLabel('Recipient').fill('0x' + '2'.repeat(40));
     await transfer.getByLabel('Amount (OKB)').fill('0.000000000000000007');
@@ -176,7 +204,8 @@ test('offline OKB signing defaults to mainnet and asks again for mainnet', async
     expect(packet.chainId).toBe(chain);
     expect(packet.to).toBe('0x' + '1'.repeat(40));
     await file.delete();
-    await expect(network).toHaveValue('196');
+    await panel.getByRole('button', { name: 'Choose a task' }).first().click();
+    await openTransfer();
   }
 });
 
@@ -184,18 +213,21 @@ test('a PQ-only vault reopens after lock and checks the exact V4 file offline', 
   test.setTimeout(90000);
   await page.clock.install();
   const panel = await pqPanel(page);
+  await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
-  const fingerprint = (await panel.locator('p[dir="ltr"]').first().innerText()).split(' · ')[1];
+  const fingerprint = (await panel.locator('p[dir="ltr"]').first().innerText()).trim();
   await page.clock.fastForward(62000);
   await expect(pinScreen(page)).toBeVisible();
   await enterPin(page);
   await expect(panel).toBeVisible({ timeout: 15000 });
-  await panel.getByLabel('Open a local key').selectOption({ index: 1 });
+  await panel.getByText('Open existing key', { exact: true }).click();
+  await panel.getByRole('radio').check();
+  await panel.getByRole('button', { name: 'Open a local key' }).click();
   await expect(panel.locator('p[dir="ltr"]').first()).toContainText(fingerprint);
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
-  const v4 = panel.locator('details').filter({ hasText: 'V4 ·' });
-  await v4.locator('summary').click();
+  const v4 = panel;
+  await panel.getByText('Sign your encrypted wallet file.').click();
   const sample = await createPortableBackupText([], null, randomBytes(24).toString('hex') + 'Z!');
   const file = {
     name: 'sample.xKey',
@@ -205,18 +237,25 @@ test('a PQ-only vault reopens after lock and checks the exact V4 file offline', 
   const original = v4.locator('input[type=file]').first();
   await original.setInputFiles(file);
   const download = page.waitForEvent('download');
-  await v4.getByText('Save signature').click();
+  await v4.getByRole('button', { name: 'Save signature' }).click();
   const sidecar = await download;
+  await panel.getByRole('button', { name: 'Choose a task' }).click();
+  await panel.getByRole('button', { name: 'Change key', exact: true }).last().click();
+  await panel.getByText('Check a wallet file without opening a key.').click();
+  await original.setInputFiles(file);
   await v4
     .locator('input[type=file]')
     .last()
     .setInputFiles(await sidecar.path());
   await v4.getByPlaceholder(/Trusted fingerprint/).fill(fingerprint);
-  await v4.getByText('Verify backup signature').click();
+  await v4.getByRole('button', { name: 'Verify backup signature' }).click();
   await expect(v4.getByText('File matches the trusted signer.')).toBeVisible();
-  await original.setInputFiles({ ...file, buffer: Buffer.concat([file.buffer, Buffer.from('\n')]) });
+  await original.setInputFiles({
+    ...file,
+    buffer: Buffer.concat([file.buffer, Buffer.from('\n')]),
+  });
   await expect(v4.getByText('File matches the trusted signer.')).toHaveCount(0);
-  await v4.getByText('Verify backup signature').click();
+  await v4.getByRole('button', { name: 'Verify backup signature' }).click();
   await expect(panel.getByRole('status')).toContainText('Operation failed');
   await sidecar.delete();
 });
@@ -273,16 +312,25 @@ test('existing encrypted wallets survive PQ use and a restart', async ({ page })
   expect(await walletSnapshot()).toEqual(before);
   await page.getByRole('button', { name: /Offline PQ keys/i }).click();
   const direct = page.getByRole('dialog', { name: /Offline PQ keys/i });
+  await prepareKey(direct);
   await expect(direct.getByText('Generate and test a key')).toBeVisible();
   await direct.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByTitle('More tools', { exact: true }).click();
   await page.getByRole('button', { name: /Advanced tools/i }).click();
   await page.getByRole('button', { name: /History & security/i }).click();
   const panel = page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
+  await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
-  await expect(panel.getByText('Save public key')).toBeVisible({ timeout: 15000 });
-  await panel.getByText('Create proof of ownership QR').click();
-  await expect(panel.getByRole('status')).toContainText('verified locally', { timeout: 15000 });
+  await panel.getByText('Share only the public key with the online device.').click();
+  await expect(panel.getByText('Save public key')).toBeVisible({
+    timeout: 15000,
+  });
+  await panel.getByRole('button', { name: 'Choose a task' }).click();
+  await panel.getByText('Create a public proof for activation.').click();
+  await panel.getByRole('button', { name: 'Create proof of ownership QR' }).click();
+  await expect(panel.getByRole('status')).toContainText('verified locally', {
+    timeout: 15000,
+  });
   expect(await walletSnapshot()).toEqual(before);
   await reload();
   expect(await walletSnapshot()).toEqual(before);
@@ -290,11 +338,18 @@ test('existing encrypted wallets survive PQ use and a restart', async ({ page })
 
 test('V2 status cannot authorize an action and mainnet requires offline approval', async ({ page }) => {
   test.setTimeout(90000);
+  await page.clock.install();
   const panel = await pqPanel(page);
+  await page.clock.pauseAt(Date.now());
+  await prepareKey(panel);
   await panel.getByText('Generate and test a key').click();
-  await expect(panel.getByText('Save public key').first()).toBeVisible({ timeout: 30000 });
-  const keyHash = (await panel.locator('p[dir="ltr"]').first().innerText()).split(' · ')[1];
-  await panel.locator('summary').filter({ hasText: 'V2' }).click();
+  await panel.getByText('Share only the public key with the online device.').click();
+  await expect(panel.getByText('Save public key').first()).toBeVisible({
+    timeout: 30000,
+  });
+  await panel.getByRole('button', { name: 'Choose a task' }).click();
+  const keyHash = (await panel.locator('p[dir="ltr"]').first().innerText()).trim();
+  await openSync(panel);
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
   const base = {
@@ -313,8 +368,10 @@ test('V2 status cannot authorize an action and mainnet requires offline approval
     deadline: String(Math.floor(Date.now() / 1000) + 900),
   };
   const read = async (request) => {
+    if (await panel.getByRole('button', { name: 'Previous', exact: true }).count())
+      await panel.getByRole('button', { name: 'Previous', exact: true }).click();
     await panel.getByLabel('Public packet').fill(JSON.stringify(request));
-    await panel.getByText('Sync wallet status').click();
+    await panel.getByRole('button', { name: 'Sync wallet status', exact: true }).click();
   };
   await read({
     ...base,
@@ -324,16 +381,29 @@ test('V2 status cannot authorize an action and mainnet requires offline approval
     relay: '0x' + '0'.repeat(40),
     action: { kind: 'status' },
   });
-  const setup = panel.locator('details').filter({ hasText: 'Sign transactions offline' }).first();
+  const setup = panel;
   await expect(setup.getByRole('button', { name: 'Create proof of ownership QR' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Sign offline' })).toHaveCount(0);
-  await read({ ...base, relay: '0x' + '0'.repeat(40), action: { kind: 'status' } });
+  await read({
+    ...base,
+    relay: '0x' + '0'.repeat(40),
+    action: { kind: 'status' },
+  });
   await expect(panel.getByText('Deployed', { exact: true })).toBeVisible();
   const sign = panel.getByRole('button', { name: 'Sign offline' });
   await expect(sign).toHaveCount(0);
-  const rotated = { ...base, epoch: '1', messageNonce: '2', action: { kind: 'revokeMessages' } };
+  const rotated = {
+    ...base,
+    epoch: '1',
+    messageNonce: '2',
+    action: { kind: 'revokeMessages' },
+  };
   const other = { ...rotated, keyHash: '0x' + 'a'.repeat(64) };
-  await read({ ...other, relay: '0x' + '0'.repeat(40), action: { kind: 'status' } });
+  await read({
+    ...other,
+    relay: '0x' + '0'.repeat(40),
+    action: { kind: 'status' },
+  });
   await expect(panel.getByText(/selected key does not match/)).toBeVisible();
   await expect(sign).toHaveCount(0);
   await read(other);
@@ -350,7 +420,10 @@ test('V2 status cannot authorize an action and mainnet requires offline approval
   await expect(sign).toBeEnabled();
   const req = {
     ...base,
-    action: { kind: 'execute', calls: [{ target: '0x' + '2'.repeat(40), value: '1', data: '0x' }] },
+    action: {
+      kind: 'execute',
+      calls: [{ target: '0x' + '2'.repeat(40), value: '1', data: '0x' }],
+    },
   };
   await read({ ...req, chainId: 1952 });
   await expect(sign).toHaveCount(0);
@@ -372,17 +445,22 @@ test('V2 status cannot authorize an action and mainnet requires offline approval
 
 test('V2 replacement selected only on the offline signer and signed by both keys', async ({ page }) => {
   test.setTimeout(90000);
+  await page.clock.install();
   const panel = await pqPanel(page);
+  await page.clock.pauseAt(Date.now());
   if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]')))
     await page.context().setOffline(true);
   const create = panel.getByText('Generate and test a key');
+  await prepareKey(panel);
   await create.click();
   const fp = panel.locator('p[dir="ltr"]').first();
-  const replacement = (await fp.innerText()).split(' · ')[1];
+  const replacement = (await fp.innerText()).trim();
+  await panel.getByRole('button', { name: 'Change key', exact: true }).last().click();
+  await prepareKey(panel);
   await create.click();
   await expect(fp).not.toContainText(replacement, { timeout: 15000 });
-  const keyHash = (await fp.innerText()).split(' · ')[1];
-  await panel.locator('summary').filter({ hasText: 'V2' }).click();
+  const keyHash = (await fp.innerText()).trim();
+  await openSync(panel);
   const request = {
     type: 'xkey-sync-v1',
     chainId: 196,
@@ -399,15 +477,17 @@ test('V2 replacement selected only on the offline signer and signed by both keys
     deadline: String(Math.floor(Date.now() / 1000) + 900),
   };
   async function read(action) {
+    if (await panel.getByRole('button', { name: 'Previous', exact: true }).count())
+      await panel.getByRole('button', { name: 'Previous', exact: true }).click();
     await panel.getByLabel('Public packet').fill(JSON.stringify({ ...request, action }));
-    await panel.getByText('Sync wallet status').click();
+    await panel.getByRole('button', { name: 'Sync wallet status', exact: true }).click();
   }
   const sign = panel.getByRole('button', { name: 'Sign offline' });
   await read({ kind: 'rotate', scheme: 0, keyHash: replacement });
   await expect(sign).toHaveCount(0);
   await read({ kind: 'prepareRotation' });
   await expect(sign).toBeDisabled();
-  await panel.getByRole('combobox', { name: /New key fingerprint/ }).selectOption({ index: 1 });
+  await panel.getByRole('radio', { name: /Local ID/ }).check();
   await expect(panel.getByText(replacement, { exact: true })).toBeVisible();
   await panel.getByRole('checkbox').check();
   await sign.click();
@@ -418,7 +498,11 @@ test('V2 replacement selected only on the offline signer and signed by both keys
   const { readFile } = await import('node:fs/promises');
   const packet = JSON.parse(await readFile(await file.path(), 'utf8'));
   await file.delete();
-  expect(packet.request.action).toEqual({ kind: 'rotate', scheme: 0, keyHash: replacement });
+  expect(packet.request.action).toEqual({
+    kind: 'rotate',
+    scheme: 0,
+    keyHash: replacement,
+  });
   expect(packet.acceptance.length).toEqual(6620);
   expect(packet.signature.length).toEqual(6620);
   expect(packet.nextPk.length).toEqual(3906);

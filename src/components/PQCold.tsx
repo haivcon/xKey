@@ -15,14 +15,16 @@ import {
 import { mainnetFactory, checkSync, approval, predict, describe, type Sync } from '../features/pq/v2';
 import { useT } from '../contexts/LanguageContext';
 import { PQFrames, PQScan, control } from './qr/PQFrames';
-import { ActivationSteps } from './ActivationSteps';
+import { LocalKeyChoice, PQStep } from './PQSelector';
 import { PQReview } from './PQReview';
 import Notice from './shared/Notice';
+import { CompanionLink } from './CompanionLink';
+
+import { checkManagerSend } from '../features/pq/accountLink';
 
 export function PQCold({
-  proofReady,
+  send,
   makeProof,
-  children,
   identity,
   chain,
   sign,
@@ -31,8 +33,7 @@ export function PQCold({
   decoy,
   field,
 }: {
-  children: import('react').ReactNode;
-  proofReady: boolean;
+  send?: { expectedAccount: string; link: string; deadline: string };
   makeProof: () => void;
   identity: Identity;
   chain: Chain;
@@ -123,6 +124,10 @@ export function PQCold({
       const s: Sync = JSON.parse(raw);
       setText('');
       checkSync(s, chain);
+      if (send) {
+        check(chain === MAINNET);
+        checkManagerSend(s, send.expectedAccount, send.link, identity);
+      }
       check(s.action.kind !== 'rotate');
       if (s.action.kind !== 'status') check(s.keyHash === keyHash && s.scheme === scheme);
       if ('calls' in s.action) s.action.calls.forEach(describe);
@@ -131,6 +136,15 @@ export function PQCold({
       setError(true);
     }
   }
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const deadline = Math.min(Number(source?.deadline ?? Infinity), Number(send?.deadline ?? Infinity));
+    if (!Number.isFinite(deadline)) return;
+    const update = () => setExpired(Date.now() >= deadline * 1000);
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [source, send]);
   const a = state?.action;
   const challenge =
     a?.kind === 'rotate'
@@ -157,10 +171,10 @@ export function PQCold({
     (state.epoch !== '0' || state.account.toLowerCase() === predicted.toLowerCase());
   return (
     <>
-      {chain === MAINNET && (
-        <ActivationSteps t={t} step={matches && state?.deployed ? 4 : proofReady ? 3 : predicted ? 2 : 1} />
-      )}
-      {chain === MAINNET && predicted && !state && (
+      <PQStep current={state ? 2 : 1} total={2} />
+      <p role="status">{t(state ? 'pqUi.reviewRequest' : 'pqUi.scanRequest')}</p>
+      {expired && <p role="alert">{t('journey.expired')} · {t('activation.sync')}</p>}
+      {!send && chain === MAINNET && predicted && !state && (
         <div className="space-y-1">
           <strong>{t('pq.account')}</strong>
           <div className="break-all font-mono text-xs" dir="ltr">
@@ -169,20 +183,17 @@ export function PQCold({
           <Notice variant="warning">{t('activation.unknown')}</Notice>
         </div>
       )}
-      {children}
-      <details className="space-y-3 rounded-xl border border-surface-700 bg-surface-800 p-3">
-        <summary className="cursor-pointer font-semibold text-surface-100 marker:text-brand-400">
-          {t('activation.sign')} · V2
-        </summary>
-        <Notice variant="warning">{t('companion.risk')}</Notice>
+      <div className="space-y-3">
+        <strong> {t('activation.sign')} · V2</strong> <Notice variant="warning">{t('companion.risk')}</Notice>
         <p>{t(chain === 196 ? 'pq.mainnet' : 'pq.testnet')}</p>
-        <details onToggle={(e) => show(e.currentTarget.open)}>
+        {chain === MAINNET && <CompanionLink view={send ? 'send' : 'sync'} />}
+        {!send && <details onToggle={(e) => show(e.currentTarget.open)}>
           <summary className="cursor-pointer font-semibold marker:text-brand-400">
             {t('activation.link')}
           </summary>
-          {showKey && <PQFrames t={t} text={JSON.stringify(identity)} />}
-        </details>
-        <details open={chain !== MAINNET}>
+          {showKey && <p>{t('pqUi.scanReturn')}</p>} {showKey && <PQFrames t={t} text={JSON.stringify(identity)} />}
+        </details>}
+        <details>
           <summary className="cursor-pointer font-semibold">{t('activation.details')}</summary>
           <label className="block">
             {t('companion.factory')} · CREATE2
@@ -203,38 +214,49 @@ export function PQCold({
                 {predicted || t('pq.error')} · {t('activation.unknown')}
               </p>
             )}
-        <PQScan t={t} onRead={load} />
-        <textarea
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t('companion.packet')}
-          className={field}
-          dir="ltr"
-          value={text}
-          maxLength={MAX_FILE}
-          placeholder={t('companion.packet')}
-          onChange={(e) => {
-            setState(undefined);
-            setText(e.target.value);
-          }}
-        />
-        <button type="button" className={control} onClick={() => load(text)}>
-          {t('activation.sync')}
-        </button>
+        {!state ? (
+          <>
+            <PQScan t={t} onRead={load} />
+            <textarea
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={t('companion.packet')}
+              className={field}
+              dir="ltr"
+              value={text}
+              maxLength={MAX_FILE}
+              placeholder={t('companion.packet')}
+              onChange={(e) => {
+                setState(undefined);
+                setText(e.target.value);
+              }}
+            />
+            <button type="button" className={control} disabled={!text.trim()} onClick={() => load(text)}>
+              {t('activation.sync')}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={control}
+            onClick={() => {
+              setState(undefined);
+              setExpired(false);
+              setError(false);
+            }}
+          >
+            {t('pq.prev')}
+          </button>
+        )}{' '}
         {error && <Notice variant="danger">{t('pq.error')}</Notice>}
         {state && (
           <>
             <PQReview t={t} s={state} privateBalance={privacyMode} />
-            {!state.deployed &&
-              matches &&
-              chain === MAINNET &&
-              (proofReady ? (
-                <Notice variant="warning">{t('activation.share')}</Notice>
-              ) : (
-                <button type="button" className={control} onClick={makeProof}>
-                  {t('activation.make')}
-                </button>
-              ))}
+            {!state.deployed && matches && chain === MAINNET && chain === MAINNET && (
+              <button type="button" className={control} onClick={makeProof}>
+                {t('activation.make')}
+              </button>
+            )}{' '}
             {!matches && <Notice variant="danger">{t('companion.otherKey')}</Notice>}
             {state.deployed && a?.kind !== 'status' && (
               <>
@@ -244,28 +266,21 @@ export function PQCold({
                 {source?.action.kind === 'prepareRotation' && (
                   <>
                     {a?.kind === 'rotate' && <Notice variant="warning">{t('companion.rotation')}</Notice>}
-                    <label>
-                      {t('pq.choose')} · {t('companion.newKey')}
-                      <select
-                        className={field}
+                    {choices.length ? (
+                      <LocalKeyChoice
+                        label={t('pq.choose') + ' · ' + t('pqUi.local')}
+                        keys={choices}
                         value={next}
-                        onChange={(e) => {
+                        onChange={(id) => {
                           setCandidate(undefined);
-                          selectNext(e.target.value);
+                          selectNext(id);
                           setAccepted(false);
                           setError(false);
                         }}
-                      >
-                        <option value="" disabled>
-                          {t('pq.choose')}
-                        </option>
-                        {choices.map((k) => (
-                          <option key={k} value={k}>
-                            {k.slice(-12)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                      />
+                    ) : (
+                      <Notice variant="warning">{t('pqUi.other')}</Notice>
+                    )}{' '}
                   </>
                 )}
                 {state.epoch !== '0' && (
@@ -310,7 +325,7 @@ export function PQCold({
                   type="button"
                   className={control}
                   disabled={
-                    !accepted ||
+                    expired || !accepted ||
                     a?.kind === 'prepareRotation' ||
                     (a?.kind === 'rotate' && !next) ||
                     (!!challenge && match !== challenge) ||
@@ -321,6 +336,7 @@ export function PQCold({
                   }
                   onClick={() => {
                     try {
+                      if (send) checkManagerSend(state, send.expectedAccount, send.link, identity);
                       sign(state, approval(state, identity, chain), a?.kind === 'rotate' ? next : undefined);
                       setState(undefined);
                       setText('');
@@ -335,7 +351,7 @@ export function PQCold({
             )}
           </>
         )}
-      </details>
+      </div>{' '}
     </>
   );
 }

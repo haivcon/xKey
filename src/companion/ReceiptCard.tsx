@@ -10,6 +10,7 @@ export function ReceiptCard({
   expected,
   t,
   onSync,
+  onReceipt,
   busy,
 }: {
   hash: string;
@@ -17,9 +18,11 @@ export function ReceiptCard({
   t: TranslationFn;
   onSync?: (result: Receipt) => void;
   busy?: boolean;
+  onReceipt?: (result: Receipt) => void;
 }) {
   const [result, setResult] = useState<Receipt>();
   const [error, setError] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -32,6 +35,7 @@ export function ReceiptCard({
         if (stopped) return;
         if (item) setResult(item);
         else if (++attempts < 12) timer = window.setTimeout(poll, 5000);
+        else setTimedOut(true);
         setError(false);
       } catch {
         if (!stopped) setError(true);
@@ -45,6 +49,9 @@ export function ReceiptCard({
       window.clearTimeout(timer);
     };
   }, [hash, expected, retry]);
+  useEffect(() => {
+    if (result) onReceipt?.(result);
+  }, [result, onReceipt]);
   const url = explorer(hash);
   const state = error ? 'error' : !result ? 'pending' : result.success ? 'success' : 'failed';
   const Icon = state === 'pending' ? Clock3 : state === 'success' ? CheckCircle2 : XCircle;
@@ -66,7 +73,7 @@ export function ReceiptCard({
         </div>
         <strong aria-live="polite">
           <Icon size={20} />
-          {t('slip.' + state)}
+          {timedOut ? t('journey.timeout') : t('slip.' + state)}
         </strong>
       </div>
       <div className="tx-body">
@@ -142,12 +149,13 @@ export function ReceiptCard({
               if (result && onSync) onSync(result);
               else {
                 setLoading(true);
+                setTimedOut(false);
                 setRetry((n) => n + 1);
               }
             }}
           >
             <RotateCw size={16} />
-            {t(result ? 'activation.sync' : 'companion.receipt')}
+            {t(result ? 'activation.sync' : 'journey.retry')}
           </button>
         ) : null}
       </div>

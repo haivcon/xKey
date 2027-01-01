@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useState, useEffect, useRef, type ReactNode } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { encodeLink } from '../features/pq/accountLink';
 import { createRoot } from 'react-dom/client';
 import {
   CheckCircle2,
@@ -51,9 +53,10 @@ import {
   demo,
 
 } from './network';
-import { Choice, Guide, Upload } from './Controls';
+import { Choice, Guide, Upload, initialView } from './Controls';
 import { ReceiptCard } from './ReceiptCard';
-import type { Submission } from './receipt';
+import type { Receipt } from './receipt';
+import { loadActivity, recordActivity, remaining, okbError, type Activity } from './history';
 import './site.css';
 const receiptHash = new URLSearchParams(location.search).get('tx');
 
@@ -175,7 +178,13 @@ function App() {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     remember('theme', dark ? 'dark' : 'light');
   }, [dark]);
-  const [tab, select] = useState(0);
+  const [entry] = useState(() => initialView(location.search));
+  const [tab, select] = useState<number>(entry.tab);
+  const [now, tick] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const timer = window.setInterval(() => tick(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [wallet, setWallet] = useState('');
   const factory = mainnetFactory;
   const [account, setAccount] = useState('');
@@ -183,8 +192,32 @@ function App() {
   const [proof, setProof] = useState('');
   const [keyHash, setKey] = useState('');
   const [status, setStatus] = useState('');
-  const [pendingAccount, setPendingAccount] = useState('');
-  const [tx, setTx] = useState<Submission>();
+  const [tx, setTx] = useState<Activity>();
+  const activation = useRef<{ submission: Activity; scheme: number; keyHash: string } | undefined>(undefined);
+  const [lookup, setLookup] = useState('');
+  const [manual, setManual] = useState('');
+  const [rows, setRows] = useState<Activity[]>([]);
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    const refresh = () => {
+      const items = wallet ? loadActivity(wallet) : [];
+      setRows(items ?? []);
+      setStorageError(!items);
+    };
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [wallet]);
+  const persist = useCallback((item: Activity) => {
+    const saved = recordActivity(item);
+    const items = loadActivity(item.sender);
+    setRows(items ?? []);
+    setStorageError(!saved || !items);
+  }, []);
+  const settled = useCallback((receipt: Receipt) => {
+    if (tx && tx.hash === receipt.hash && tx.sender === wallet)
+      persist({ ...tx, state: receipt.success ? 'success' : 'failed' });
+  }, [tx, wallet, persist]);
   const [busy, wait] = useState(false);
   const [state, setState] = useState<Awaited<ReturnType<typeof read>>>();
   const [request, setRequest] = useState<Sync>();
@@ -198,17 +231,24 @@ function App() {
   const [recipient, setRecipient] = useState('');
 
   const [result, setResult] = useState('');
+  const session = useRef(0);
   const lock = useRef(false);
   async function run(fn: () => Promise<void>) {
     if (lock.current) return;
+    const generation = session.current;
     lock.current = true;
     wait(true);
     setStatus('');
     try {
       await fn();
-    } catch {
-      setStatus(t('common.error') + ' · X Layer / OKX Wallet');
+    } catch (error) {
+      const key = error instanceof Error ? error.message : '';
+      setStatus(t(['journey.invalidAmount','journey.invalidRecipient','journey.expired','journey.gasMismatch'].includes(key) ? key : 'common.error'));
     } finally {
+      if (generation !== session.current) {
+        reset(); setPacket(''); setProof(''); setAccount(''); setTx(undefined); setWallet('');
+        setStatus(t('journey.gasMismatch'));
+      }
       lock.current = false;
       wait(false);
     }
@@ -221,6 +261,9 @@ function App() {
     setState(undefined);
   }
   function changeTab(next: number) {
+    setTx(undefined);
+    setManual('');
+    setProof('');
     reset();
     select(next);
     setPacket('');
@@ -243,6 +286,7 @@ function App() {
     setState(live);
   }
   async function parsePublic(raw: string) {
+    setTx(undefined); setManual(''); setAccount('');
     reset();
     try {
       setProof('');
@@ -279,11 +323,20 @@ function App() {
   }
   async function send(transaction: Parameters<typeof submit>[0], refresh = '') {
     check(wallet);
-    const hash = await submit(transaction, wallet);
-    setTx({hash,sender:wallet,target:transaction.to,inputHash:keccak256(transaction.data)});
-    setPendingAccount(refresh);
+    const hash = await submit(transaction, wallet, verified?.s?.deadline);
+    const item: Activity = { hash, sender: wallet, target: transaction.to,
+      inputHash: keccak256(transaction.data), account: refresh || transaction.to, state: 'submitted' };
+    setManual('');
+    activation.current = transaction.to === factory ? { submission: item, scheme, keyHash: keyHash.toLowerCase() } : undefined;
+    setTx(item);
+    setStatus(t('journey.submitted') + ' · ' + hash);
+    persist(item);
   }
   function call(): Call {
+    if (mode === 'OKB') {
+      const error = okbError(target, amount);
+      if (error) throw Error(error);
+    }
     const to = address(target);
     if (mode === 'OKB') return { target: to, value: parseEther(amount).toString(), data: '0x' };
     if (mode === 'ERC-721' || mode === 'ERC-1155') {
@@ -343,6 +396,7 @@ function App() {
     return { kind: list.length > 1 ? 'batch' : 'execute', calls: list };
   }
   function signed(raw: string) {
+    setTx(undefined); setManual('');
     reset();
     setPacket(raw);
   }
@@ -369,17 +423,55 @@ function App() {
       value={account}
       set={(v) => {
         reset();
-        setAccount(v);
+        setCalls([]); setTarget(''); setRecipient(''); setAmount(''); setData('');
+        setTx(undefined); setManual(''); setAccount(v);
       }}
       maxLength={42}
     />
   );
   const enabled = !!wallet && !busy;
+  const seconds = request ? remaining(request, now) : 0;
+  const signedSeconds = verified?.s ? remaining(verified.s, now) : undefined;
+  const linkable = request?.deployed && request.action.kind === 'status' && request.epoch === '0'
+    && request.account === predict(factory, MAINNET, request.scheme, request.keyHash);
+  function clearWalletContext() {
+    changeTab(tab);
+    setAccount('');
+    setKey('');
+    setLookup('');
+  }
+  async function reconnect() {
+    try {
+      const next = await connect();
+      if (wallet && wallet !== next) clearWalletContext();
+      setWallet(next);
+    } catch {
+      setWallet(''); clearWalletContext(); throw Error('journey.gasMismatch');
+    }
+  }
+  useEffect(() => {
+    const provider = window.okxwallet;
+    function invalidate() {
+      session.current++;
+      setKey(''); setLookup('');
+      setCalls([]); setTarget(''); setRecipient(''); setAmount(''); setData(''); setAccount('');
+      setStatus('');
+      setWallet(''); setRequest(undefined); setVerified(undefined); setPacket('');
+      setTx(undefined); setManual(''); setState(undefined); setProof('');
+    }
+    if (!wallet) return;
+    provider?.on?.('accountsChanged', invalidate);
+    provider?.on?.('chainChanged', invalidate);
+    return () => {
+      provider?.removeListener?.('accountsChanged', invalidate);
+      provider?.removeListener?.('chainChanged', invalidate);
+    };
+  }, [wallet]);
   return (
     <main className="workspace">
       <div className="shell">
         <header>
-          <a href="/" className="brand" title="xKey">
+          <a href="/" className="brand" title={`${t('common.back')} · xKey`} aria-label={`${t('common.back')} · xKey`} rel="noreferrer">
             <span>
               <LockKeyhole size={20} />
             </span>
@@ -409,7 +501,7 @@ function App() {
               className={primary + ' wallet'}
               disabled={busy}
               title={wallet}
-              onClick={() => run(async () => setWallet(await connect()))}
+              onClick={() => run(reconnect)}
             >
               <Wallet size={18} />
               {wallet ? wallet.slice(0, 6) + '…' + wallet.slice(-4) : t('companion.connect')}
@@ -463,19 +555,53 @@ function App() {
             }
           />
         )}
-        {tx && <ReceiptCard key={tx.hash} expected={tx} hash={tx.hash} t={t} busy={busy}
-          onSync={pendingAccount ? (receipt) => run(async()=>{
-            const current = await read(pendingAccount);
-            check(current.deployed && (!receipt.created || receipt.created.account === pendingAccount));
-            const snapshot=fromState(pendingAccount,{kind:'status'},current.scheme,current.keyHash,current);
-            changeTab(1);
-            setProof('');
-            setAccount(pendingAccount);
-            setState(current);
-            setRequest(snapshot);
-            setPendingAccount('');
-            setStatus('✓ ' + t('slip.success') + ' #' + receipt.block);
-          }) : undefined}/>}
+
+        <details className="min-w-0 space-y-2 [overflow-wrap:anywhere]" open={entry.history || !!manual || !!tx}>
+          <summary>{t('journey.activity')} · {t('journey.recover')}</summary>
+          <Input label={t('slip.hash')} value={lookup} maxLength={66} set={v=>{setLookup(v);setManual('');}}/>
+          <button className={control} disabled={busy || !isHexString(lookup,32)} onClick={()=>{
+            changeTab(0); setProof(''); setKey(''); setAccount('');
+            const known = rows.find(row=>row.sender===wallet && row.hash.toLowerCase()===lookup.toLowerCase());
+            setTx(known); setManual(known ? '' : lookup);
+          }}><ScanLine size={16}/>{t('companion.receipt')}</button>
+          {!wallet && <p>{t('companion.connect')} · {t('journey.activity')}</p>}
+          {rows.filter(row=>row.sender===wallet).map(row=><button key={row.hash} disabled={busy}
+            className={control+' w-full flex-wrap break-all'} onClick={()=>{
+              changeTab(1); setAccount(row.account); setProof(''); setKey(''); setManual(''); setTx(row);
+            }}>
+            {t('journey.activity')} · {t(row.target===factory?'activation.activate':'pq.account')} · {t(row.state==='submitted'?'journey.submitted':'slip.'+row.state)}
+            <bdi>{row.account}</bdi><bdi>{row.hash}</bdi>
+          </button>)}
+        </details>
+        {storageError && <p role="alert">{t('journey.storage')}</p>}
+        {(manual || tx) && <ReceiptCard key={(manual ? 'lookup:' : 'expected:') + (manual || tx!.hash)} expected={tx} hash={manual || tx!.hash} t={t} busy={busy}
+          onReceipt={settled} onSync={receipt=>run(async()=>{
+            const created = receipt.created;
+            const local = activation.current?.submission === tx ? activation.current : undefined;
+            const subject = created?.account ?? local?.submission.account ?? receipt.target;
+            check(receipt.success && (receipt.target !== factory || !!created || !!local));
+            if (!tx) check(!!created);
+            if (created) await deployment(schemes.indexOf(created.scheme), created.keyHash);
+            if (tx) check(subject === tx.account);
+            const live = await read(subject);
+            check(live.deployed);
+            if (local && !created) check(live.epoch === '0' && live.scheme === local.scheme && live.keyHash === local.keyHash);
+            if (created && live.epoch === '0') check(created.keyHash === live.keyHash && created.scheme === schemes[live.scheme]);
+            const snapshot = fromState(subject,{kind:'status'},live.scheme,live.keyHash,live);
+            changeTab(1); setProof(''); setKey(''); setAccount(subject); setState(live); setRequest(snapshot);
+            setStatus(t('slip.success') + ' #' + receipt.block);
+          })}/>}
+
+        {linkable && seconds > 0 && request && state?.deployed && state.epoch === '0' &&
+          state.keyHash === request.keyHash && state.scheme === request.scheme &&
+          request.account === account && <details open={entry.receive} className="break-all">
+            <summary>{t('journey.receive')} · {t('pq.mainnet')} (196)</summary>
+            <p>{t('companion.controller')} · <bdi>{state.keyHash}</bdi></p>
+            <QRCodeSVG size={196} marginSize={4} value={request.account} title={request.account}/>
+            <p dir="ltr">{request.account}</p>
+          </details>}
+        {request && <p role="timer">{seconds ? `${t('journey.remaining')}: ${seconds}` : t('journey.expired')}</p>}
+        {tab !== 3 && <Info>{t('journey.gas')} · {wallet || t('companion.connect')} · {t('journey.feeUnknown')}</Info>}
         <div role="status" className="feedback">
           {busy ? '…' : status}
         </div>
@@ -518,14 +644,14 @@ function App() {
                 </details>
                 {schemeSelect(scheme, (v) => {
                   setProof('');
-                  setScheme(v);
+                  setAccount(''); setTx(undefined); setManual(''); setScheme(v);
                 })}
                 <Input
                   label={t('pq.fingerprint')}
                   value={keyHash}
                   set={(v) => {
                     reset();
-                    setKey(v);
+                    setAccount(''); setTx(undefined); setManual(''); setKey(v);
                     setProof('');
                   }}
                   maxLength={66}
@@ -589,7 +715,7 @@ function App() {
                     {state && !state.deployed && !proof && <Info>{t('activation.scan')}</Info>}
                     {proof && !state?.deployed && <Info>✓ {t('activation.verified')}</Info>}
                     {state && !state.deployed && proof && !wallet && (
-                      <button className={primary} onClick={() => run(async () => setWallet(await connect()))}>
+                      <button className={primary} onClick={() => run(reconnect)}>
                         {t('companion.connect')}
                       </button>
                     )}
@@ -601,15 +727,21 @@ function App() {
                           run(async () => {
                             const transaction = await deployment(scheme, keyHash, proof);
                             await send(transaction, predicted);
-                            reset();
+                            setState(undefined); setRequest(undefined); setProof('');
                           })
                         }
                       >
                         {t('activation.activate')}
                       </button>
                     )}
-                    {request && (
-                      <details open={state?.deployed} key={String(state?.deployed)}>
+                    {request && Number(request.deadline) <= now && <Info>{t('pq.expires')} · {t('activation.sync')}</Info>}
+                    {request?.deployed && Number(request.deadline) > now && request.epoch === '0' && request.account === predicted && request.action.kind === 'status' && request.keyHash === keyHash.toLowerCase() && request.scheme === scheme && (
+                      <details open><summary>{t('pq.account')} · V2 · QR</summary>
+                        <PQFrames text={encodeLink(request)} t={t} />
+                      </details>
+                    )}
+                    {request && Number(request.deadline) > now && (
+                      <details key={String(state?.deployed)}>
                         <summary>{t('activation.sync')} · QR</summary>
                         <PQFrames text={JSON.stringify(request)} t={t} />
                       </details>
@@ -684,7 +816,7 @@ function App() {
                       ['rotate', 'ERC-1271', 'revokeMessages', 'Uniswap V2'].includes(value),
                   }))}
                   onPick={(value) => {
-                    setMode(value);
+                    setRequest(undefined); setMode(value);
                     setData('');
                     setAmount('');
                     setRecipient('');
@@ -777,17 +909,20 @@ function App() {
                       run(async () => {
                         setRequest(undefined);
                         if (!wallet && mode !== 'ERC-1271') {
-                          setWallet(await connect());
+                          await reconnect();
                           return;
                         }
                         setState(undefined);
-                        const s = await sync(account, action(), scheme, keyHash, wallet);
+                        const draft = action();
+                          if (mode === 'OKB' && !target && amount) throw Error('journey.invalidRecipient');
+                          const s = await sync(account, draft, scheme, keyHash, wallet);
+                          checkSync(s, MAINNET);
                         check(s.deployed);
                         setRequest(s);
                       })
                     }
                   >
-                    {!wallet && mode !== 'ERC-1271' ? t('companion.connect') : t('pq.review')}
+                    {!wallet && mode !== 'ERC-1271' ? t('companion.connect') : request && !seconds && request.action.kind !== 'status' ? t('journey.regenerate') : t('pq.review')}
                   </button>
                   <button className={control} onClick={() => changeTab(1)}>
                     {t('companion.reset')}
@@ -799,9 +934,12 @@ function App() {
                   <QrCode />
                   {t('companion.packet')}
                 </h2>
-                {request ? (
+                {request && seconds > 0 ? (
                   <>
                     <PQReview s={request} t={t} />
+                    {linkable && <details open><summary>{t('pq.account')} · V2 · QR</summary>
+                      <PQFrames text={encodeLink(request)} t={t}/></details>}
+                    {request.epoch !== '0' && <Info>{t('journey.rotation')}</Info>}
                     {request.action.kind !== 'status' && request.action.kind !== 'prepareRotation' && (
                       <p dir="ltr" className="break-all font-mono text-xs">
                         {checkSync(request, MAINNET, Number(request.deadline) - 900)}
@@ -878,7 +1016,9 @@ function App() {
                 </h2>
                 {verified ? (
                   <>
-                    <Info>✓ {t('companion.simulated')}</Info>
+                    <Info>✓ {t('companion.simulated')} · {t('journey.signed')}</Info>
+                    {signedSeconds !== undefined && <p role="timer">{signedSeconds ? `${t('journey.remaining')}: ${signedSeconds}` : t('journey.expired')}</p>}
+                    {verified.s && !verified.message && verified.s.relay !== wallet && <Info>{t('journey.gasMismatch')} · {verified.s.relay}</Info>}
                     {verified.s ? (
                       <PQReview s={verified.s} t={t} />
                     ) : (
@@ -893,7 +1033,7 @@ function App() {
                         ))}
                       </div>
                     )}
-                    {verified.message ? (
+                    {signedSeconds === 0 ? <Info>{t('journey.regenerate')} · {t('companion.prepare')}</Info> : verified.message ? (
                       <textarea className={field} readOnly aria-label="ERC-1271" value={verified.message} />
                     ) : (
                       <button

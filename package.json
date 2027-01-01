@@ -1,7 +1,7 @@
 {
   "name": "xkey",
   "private": true,
-  "version": "6.0.39",
+  "version": "6.0.40",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "test:pq": "tsx tests/pq.test.mjs",
-    "test": "npm run test:pq && npm run test:android-version && npm run test:shamir && npm run test:reed-solomon && npm run test:vanity && npm run test:vanity-score && npm run test:vanity-wallet-helpers && npm run test:vanity-render-helpers && npm run test:entropy-quality && npm run test:key-health && npm run test:backup-import && npm run test:backup-utils && npm run test:backup-password-policy && npm run test:backup-sandbox && npm run test:backup-selection && npm run test:secret-detection && npm run test:security-tab-utils && npm run test:security-config-import && npm run test:security-attacks && npm run test:pin-credential && npm run test:vault-envelope && npm run test:verified-persistence && npm run test:csv-import-export && npm run test:import-file-limits",
+    "test": "node --import tsx tests/account-journey.test.mjs && node --import tsx tests/dashboard-status.test.mjs && node --import tsx tests/dashboard-sync.test.mjs && node --import tsx tests/offline-review-hardening.test.mjs && node --import tsx tests/pq-ui.test.mjs && npm run test:pq && npm run test:android-version && npm run test:shamir && npm run test:reed-solomon && npm run test:vanity && npm run test:vanity-score && npm run test:vanity-wallet-helpers && npm run test:vanity-render-helpers && npm run test:entropy-quality && npm run test:key-health && npm run test:backup-import && npm run test:backup-utils && npm run test:backup-password-policy && npm run test:backup-sandbox && npm run test:backup-selection && npm run test:secret-detection && npm run test:security-tab-utils && npm run test:security-config-import && npm run test:security-attacks && npm run test:pin-credential && npm run test:vault-envelope && npm run test:verified-persistence && npm run test:csv-import-export && npm run test:import-file-limits",
     "test:android-version": "node tests/android-version.test.mjs",
     "test:shamir": "tsx tests/shamir.test.mjs",
     "test:reed-solomon": "tsx tests/reed-solomon.test.mjs",

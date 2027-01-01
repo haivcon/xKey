@@ -1,5 +1,21 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { ActivationSteps } from './ActivationSteps';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { AccountManager, type ManagerSend } from './AccountManager';
+import { checkManagerSend } from '../features/pq/accountLink';
+import {
+  ArrowLeft,
+  ChevronRight,
+  Plus,
+  RotateCcw,
+  KeyRound,
+  FileCheck,
+  FileSignature,
+  Send,
+  QrCode,
+  ScanLine,
+  ShieldCheck,
+  HardDriveDownload,
+} from 'lucide-react';
+import { LocalKeyChoice, PQSelector, PQStep } from './PQSelector';
 import { PQFrames } from './qr/PQFrames';
 import { PQCold } from './PQCold';
 import type { Sync } from '../features/pq/v2';
@@ -27,6 +43,7 @@ import PQWorker from '../workers/pq.worker?worker&inline';
 import type { Job, Result } from '../features/pq/engine';
 import PasswordInput from './shared/PasswordInput';
 import Notice from './shared/Notice';
+import { CompanionLink } from './CompanionLink';
 import { HandbookButton } from './Handbook';
 
 const field =
@@ -35,6 +52,20 @@ const button =
   'min-h-11 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-50';
 const blank: Transfer = { account: '', recipient: '', amount: '', nonce: '', deadline: '' };
 
+const tasks = {
+  create: [Plus, 'pqUi.newKey'],
+  restore: [RotateCcw, 'pq.restore'],
+  open: [KeyRound, 'pqUi.openExisting'],
+  verify: [FileCheck, 'pq.verify'],
+  backup: [HardDriveDownload, 'pq.backup'],
+  proof: [ShieldCheck, 'activation.make'],
+  public: [QrCode, 'activation.link'],
+  sync: [ScanLine, 'activation.sign'],
+  transfer: [Send, 'pq.transfer'],
+  attest: [FileSignature, 'pq.attest'],
+} as const;
+type Task = keyof typeof tasks;
+const secondary = 'min-h-11 rounded-xl border border-surface-700 px-3 py-2 hover:bg-surface-800';
 export default function XLayerPQ({
   standalone = false,
   vault,
@@ -50,8 +81,24 @@ export default function XLayerPQ({
   const ask = useConfirm();
   const [keys, setKeys] = useState<string[]>([]);
   const [selected, setSelected] = useState('');
+  const [send, setSend] = useState<ManagerSend>();
+  const [exported, setExported] = useState(false);
+  const [proof, setProof] = useState('');
+  const [advance, setAdvance] = useState<number>();
   const [identity, setIdentity] = useState<Identity>();
-  const [scheme, setScheme] = useState<Scheme>(schemes[0]);
+  const [scheme, setScheme] = useState<Scheme>();
+  const [task, setTask] = useState<Task | 'menu' | 'tools'>('menu');
+  const [pending, pick] = useState('');
+  const [chosen, choose] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(task);
+  useLayoutEffect(() => {
+    if (previous.current !== task) {
+      previous.current = task;
+      heading.current?.focus();
+      heading.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [task]);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [expected, setExpected] = useState('');
@@ -73,6 +120,34 @@ export default function XLayerPQ({
 
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const navigate = useCallback((to: typeof task) => {
+    setSend(undefined);
+    setPacketChain(undefined);
+    setChain(MAINNET);
+    setTask(to);
+    setStatus('');
+    setPacket('');
+    setReview(undefined);
+    setTransfer(blank);
+    choose(false);
+    pick('');
+    setScheme(undefined);
+    setPassword('');
+    setConfirm('');
+    setFile(undefined);
+    setExpected('');
+    setWalletFile(undefined);
+    setSignature(undefined);
+    setValidFile(false);
+    setTrusted('');
+    if (to === 'menu') {
+      setExported(false);
+      setProof('');
+      setAdvance(undefined);
+      setIdentity(undefined);
+      setSelected('');
+    }
+  }, []);
   const session = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     const control = new AbortController();
@@ -81,14 +156,19 @@ export default function XLayerPQ({
       .then((items) => {
         if (!control.signal.aborted) setKeys(items);
       })
-      .catch(() => setStatus('error'));
-    const cancel = () => control.abort();
+      .catch(() => { if (!control.signal.aborted) setStatus('error'); });
+    const cancel = () => {
+      control.abort();
+      navigate('menu');
+      setKeys([]);
+      setBusy(false);
+    };
     window.addEventListener('xkey-autolock-fired', cancel);
     return () => {
       window.removeEventListener('xkey-autolock-fired', cancel);
       cancel();
     };
-  }, [decoy, vault]);
+  }, [decoy, vault, lockKey, navigate]);
 
   const run = async (
     op: Job['op'],
@@ -123,8 +203,10 @@ export default function XLayerPQ({
       }
       const base = { vault, decoy };
       let job: Job;
-      if (op === 'create') job = { ...base, op, scheme };
-      else if (op === 'verify') {
+      if (op === 'create') {
+        check(scheme);
+        job = { ...base, op, scheme };
+      } else if (op === 'verify') {
         check(walletFile && signature && signature.size <= MAX_FILE);
         job = {
           op,
@@ -139,6 +221,10 @@ export default function XLayerPQ({
         const sealed = await readKey(decoy, key);
         if (op === 'execute') {
           check(signed);
+          if (send) {
+            check(identity && key === selected && chain === MAINNET);
+            checkManagerSend(signed.request, send.expectedAccount, send.link, identity);
+          }
           if (signed.request.action.kind === 'rotate')
             check(signed.next && signed.next !== key && keys.includes(signed.next));
           job = {
@@ -186,6 +272,12 @@ export default function XLayerPQ({
         worker.postMessage(job);
       }).finally(() => worker.terminate());
       signal.throwIfAborted();
+      if (send) {
+        check(identity && signed && op === 'execute' && result.packet);
+        const returned = JSON.parse(result.packet);
+        check(returned.type === 'xkey-exec-v2' && JSON.stringify(returned.request) === JSON.stringify(signed.request));
+        checkManagerSend(returned.request, send.expectedAccount, send.link, identity);
+      }
       if (op === 'verify') {
         setValidFile(true);
         return;
@@ -213,6 +305,21 @@ export default function XLayerPQ({
       signal.throwIfAborted();
       setIdentity(result.identity);
       setSelected(key);
+      if (op === 'backup' && result.backup) {
+        setExported(true);
+        setAdvance(3);
+        setTask('tools');
+      }
+      if (op === 'proof' && result.packet) {
+        setProof(result.packet);
+        setAdvance(4);
+      }
+      if (op === 'create' || op === 'restore' || op === 'open') {
+        setAdvance(op === 'open' ? undefined : 2);
+        setTask('tools');
+        setFile(undefined);
+        setExpected('');
+      }
       setPacket(result.packet || '');
       setPacketChain(op === 'transfer' || op === 'execute' ? chain : undefined);
       if (op === 'transfer') {
@@ -222,8 +329,8 @@ export default function XLayerPQ({
       setStatus(
         {
           attest: 'signed',
-          backup: 'saved',
-          proof: 'verified',
+          backup: '',
+          proof: result.packet ? 'verified' : 'error',
           create: 'created',
           restore: 'restored',
           transfer: '',
@@ -243,115 +350,265 @@ export default function XLayerPQ({
     }
   };
 
+  const home = task === 'menu' || task === 'tools';
+  function action(id: Task, primary = false) {
+    const [Icon, key] = tasks[id];
+    return (
+      <button
+        type="button"
+        data-task={id}
+        className={'flex w-full items-center gap-3 rounded-xl border p-3 text-start hover:border-brand-500 hover:bg-brand-500/10 ' +
+          (primary ? 'border-brand-500 bg-brand-500/10' : 'border-surface-700')}
+        onClick={() => navigate(id)}
+      >
+        <Icon size={20} className="shrink-0 text-brand-400" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <strong className="block">{t(key)}{id === 'restore' && ' V5'}</strong>
+          <span className="text-surface-300">{t('pqUi.' + id)}</span>
+        </span>
+        <ChevronRight aria-hidden="true" size={16} className="shrink-0 rtl:rotate-180" />
+      </button>
+    );
+  }
   return (
     <fieldset
       disabled={busy}
-      className="min-w-0 space-y-3 rounded-xl border border-surface-700 bg-surface-900 p-3 text-sm text-white sm:p-4"
+      className="pq-offline min-w-0 space-y-3 rounded-xl border border-surface-700 bg-surface-900 p-3 text-sm text-surface-100 sm:p-4"
     >
       <legend className={standalone ? 'sr-only' : 'px-1 font-semibold'}>{t('pq.title')}</legend>
+      {task === 'menu' && <div className="flex flex-wrap gap-2 empty:hidden"><CompanionLink qr /></div>}
+      {task === 'restore' && <CompanionLink view="find" />}
+      {task === 'proof' && <CompanionLink view="activate" />}
+      {packet && task === 'sync' && packetChain === MAINNET && !proofReady && <CompanionLink view="verify" />}
       <div className="flex items-center gap-2">
         <Notice variant="warning">{t('pq.scope')}</Notice>
-        <HandbookButton page="pq" />
+        <HandbookButton page={task === 'sync' ? 'layer' : 'pq'} />
       </div>
-      {!identity && <ActivationSteps t={t} step={0} />}
-      <label className="block">
-        {t('pq.algorithm')}
-        <select
-          aria-label={t('pq.algorithm')}
-          className={field}
-          value={scheme}
-          onChange={(e) => setScheme(e.target.value as Scheme)}
+
+      {!home && (
+        <button
+          type="button"
+          className={secondary + ' flex items-center gap-2'}
+          onClick={() => navigate(identity ? 'tools' : 'menu')}
         >
-          {schemes.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      <button className={button + ' w-full'} onClick={() => run('create')}>
-        {t('pq.create')}
-      </button>
-      {!!keys.length && (
-        <select
-          className={field}
-          value={selected}
-          aria-label={t('pq.choose')}
-          onChange={(e) => {
-            setPacket('');
-            setIdentity(undefined);
-            setSelected('');
-            setReview(undefined);
-            setTransfer(blank);
-            setChain(MAINNET);
-            void run('open', e.target.value);
-          }}
-        >
-          <option disabled value="">
-            {t('pq.choose')}
-          </option>
-          {keys.map((k) => (
-            <option key={k} value={k}>
-              {k.slice(-12)}
-            </option>
-          ))}
-        </select>
+          <ArrowLeft size={18} aria-hidden="true" className="rtl:rotate-180" />
+          {t('pqUi.menu')}
+        </button>
       )}
+      <h3 tabIndex={-1} ref={heading} className="text-base font-semibold">
+        {home ? t('pqUi.menu') : t(tasks[task][1])}
+      </h3>
       <p role="status" className="text-sm font-semibold">
         {busy ? t('pq.busy') : status && t('pq.' + status)}
       </p>
-      <details className="space-y-3 rounded-xl border border-surface-700 bg-surface-800 p-3">
-        <summary className="cursor-pointer font-semibold text-surface-100 marker:text-brand-400">
-          {t('activation.backup')} · V5
-        </summary>
-        <div className="flex items-center gap-2">
-          <Notice variant="warning">{t('pq.hint')}</Notice>
-          <HandbookButton page="files" />
+      {identity && (
+        <div className="border-s-2 border-brand-500 ps-3">
+          <p>
+            {t('pqUi.local')} · <bdi>{selected.slice(-12)}</bdi>
+          </p>{' '}
+          <strong><bdi>{identity.scheme}</bdi></strong>
+          <p>{t('pq.fingerprint')}</p>
+          <p dir="ltr" className="break-all select-text font-mono text-xs">{fingerprint(identity)}</p>
+          <button type="button" className={secondary + ' mt-2 flex items-center gap-2'} onClick={() => navigate('menu')}>
+            <KeyRound size={20} aria-hidden="true" /> {t('pqUi.changeKey')}
+          </button>
         </div>
-        <PasswordInput
-          className={field}
-          autoComplete="new-password"
-          placeholder={t('settings.backupPassword')}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        {identity && (
-          <>
+      )}
+      {identity && task === 'tools' && <AccountManager key={selected} selected={selected} identity={identity}
+        decoy={decoy} vault={vault} go={navigate} exported={exported} proof={proof} advance={advance}
+        onAdvance={() => setAdvance(undefined)} onSend={binding => {
+          navigate('sync');
+          setSend(binding);
+          choose(true);
+        }} />}
+      {send && <div className="space-y-2">
+        <strong>{t('pq.transfer')} · {t('pq.mainnet')} (196)</strong>
+        <p className="break-all font-mono" dir="ltr">{send.expectedAccount}</p>
+        <Notice variant="warning">{t('journey.unverified')} {t('journey.rotation')}</Notice>
+        <p>{t(packet ? 'companion.sendHelp' : 'companion.signHelp')}</p>
+      </div>}
+      {(task === 'sync' || task === 'proof' || task === 'public') && <p>{t('journey.singleDevice')}</p>}
+      {task === 'menu' ? (
+        <>
+          {keys.length > 0 && action('open', true)}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {action('create', !keys.length)}
+            {action('restore', !keys.length)}
+          </div>
+          {action('verify')}
+        </>
+      ) : task === 'tools' ? (
+        <>
+          <section className="space-y-2">
+            <h4 className="font-semibold">{t('pqUi.setup')}</h4>
+            <p className="text-surface-300">{t('pqUi.localOnly')}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {action('backup')}
+              {action('proof')}
+            </div>
+          </section>
+          <section className="space-y-2">
+            <h4 className="font-semibold">{t('pqUi.daily')}</h4>
+            {action('sync', true)}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {action('public')}
+              {action('attest')}
+            </div>
+          </section>
+          <details>
+            <summary className="font-semibold marker:text-brand-400">{t('pqUi.advanced')}</summary>
+            {action('transfer')}
+          </details>
+        </>
+      ) : !packet && !(task === 'sync' && chosen) ? (
+        <p className="text-surface-300">{t('pqUi.' + task)}</p>
+      ) : null}
+      {task === 'create' && (
+        <>
+          <p>{t('pqUi.localOnly')}</p>
+          <PQSelector<Scheme>
+            label={t('pq.algorithm')}
+            options={schemes.map((value) => ({
+              value, title: value, note: t(value === 'ML-DSA-65' ? 'pqUi.mlNote' : 'pqUi.slhNote'),
+            }))}
+            value={scheme}
+            onChange={setScheme}
+          />
+          <button disabled={!scheme} className={button + ' w-full'} onClick={() => run('create')}>
+            {t('pq.create')}
+          </button>
+        </>
+      )}
+      {task === 'open' && (
+        <>
+          <LocalKeyChoice label={t('pqUi.local')} keys={keys} value={pending} onChange={pick} />
+          <button className={button} disabled={!pending} onClick={() => void run('open', pending)}>
+            {t('pq.choose')}
+          </button>
+        </>
+      )}
+      {(task === 'backup' || task === 'restore') && (
+        <div key={task} className="space-y-3">
+          {' '}
+          <div className="flex items-center gap-2">
+            <Notice variant="warning">{t('pq.hint')}</Notice>
+            <HandbookButton page="files" />
+          </div>
+          {task === 'restore' && (
+            <>
+              <p>{t('handbook.restore')}</p>
+              <label className="block">
+                V5 (.xkpq){' '}
+                <input type="file" className={field} onChange={(e) => setFile(e.target.files?.[0])} />
+              </label>
+              <label className="block">
+                {t('pq.expected')}{' '}
+                <input
+                  className={field}
+                  dir="ltr"
+                  maxLength={66}
+                  placeholder={t('pq.expected')}
+                  value={expected}
+                  onChange={(e) => setExpected(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          <div>
+            {t('settings.backupPassword')}{' '}
             <PasswordInput
+              aria-label={t('settings.backupPassword')}
               className={field}
               autoComplete="new-password"
-              placeholder={t('pq.repeat')}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              placeholder={t('settings.backupPassword')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
+          </div>
+          {task === 'backup' ? (
+            <>
+              <div>
+                {t('pq.repeat')}{' '}
+                <PasswordInput
+                  aria-label={t('pq.repeat')}
+                  className={field}
+                  autoComplete="new-password"
+                  placeholder={t('pq.repeat')}
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                />
+              </div>
+              {confirm && password !== confirm && <p role="alert">{t('pqUi.mismatch')}</p>}{' '}
+              <button
+                className={button}
+                disabled={!isBackupPasswordAcceptable(password) || password !== confirm}
+                onClick={() => run('backup')}
+              >
+                {t('pq.backup')}
+              </button>
+            </>
+          ) : (
             <button
               className={button}
-              disabled={!isBackupPasswordAcceptable(password) || password !== confirm}
-              onClick={() => run('backup')}
+              disabled={!file || !password || !expected}
+              onClick={() => run('restore')}
             >
-              {t('pq.backup')}
+              {t('pq.restore')}
             </button>
-          </>
-        )}
-        <input
-          className={field}
-          dir="ltr"
-          maxLength={66}
-          placeholder={t('pq.expected')}
-          value={expected}
-          onChange={(e) => setExpected(e.target.value)}
-        />
-        <label className="block">
-          {t('pq.files')} (.xkpq)
-          <input type="file" className={field} onChange={(e) => setFile(e.target.files?.[0])} />
-        </label>
-        <button className={button} disabled={!file || !password || !expected} onClick={() => run('restore')}>
-          {t('pq.restore')}
-        </button>
-      </details>
-      {identity && (
+          )}
+        </div>
+      )}
+      {(task === 'transfer' || task === 'sync') && !send && !review && !packet && (
+        <>
+          <p>{t('pqUi.network')}</p>
+          <PQSelector<Chain>
+            label={t('createWallet.network')}
+            value={chosen ? chain : undefined}
+            options={[
+              { value: TESTNET, title: t('pq.testnet'), note: t('pqUi.test') },
+              { value: MAINNET, title: t('pq.mainnet'), note: t('pqUi.real') },
+            ]}
+            onChange={(value) => {
+              setChain(value);
+              choose(true);
+              setTransfer(blank);
+              setStatus('');
+              setPacket('');
+            }}
+          />
+        </>
+      )}
+      {identity && task === 'public' && (
+        <>
+          <p>{t('pqUi.scanReturn')}</p>
+          <PQFrames t={t} text={JSON.stringify(identity)} />{' '}
+          <button
+            className={button}
+            onClick={() =>
+              saveTextFile(
+                'xKey-' + fingerprint(identity) + '.json',
+                'application/json',
+                JSON.stringify(identity)
+              ).catch(() => setStatus('error'))
+            }
+          >
+            {t('pq.public')}
+          </button>
+        </>
+      )}
+      {identity && task === 'proof' && !packet && (
+        <>
+          <p>{t('handbook.proof')}</p>{' '}
+          <button className={button} onClick={() => run('proof')}>
+            {t('activation.make')}
+          </button>
+        </>
+      )}
+      {identity && task === 'sync' && chosen && !packet && (
         <PQCold
-          proofReady={proofReady}
+          send={send}
           makeProof={() => run('proof')}
-          key={selected + chain}
+          key={selected + chain + (send?.expectedAccount ?? '')}
           identity={identity}
           chain={chain}
           field={field}
@@ -359,146 +616,118 @@ export default function XLayerPQ({
           decoy={decoy}
           choices={keys.filter((k) => k !== selected)}
           sign={(request, digest, next) => run('execute', selected, { request, digest, next })}
-        >
-          <div className="space-y-2">
-            <p>{t('pq.fingerprint')}</p>
-            <p dir="ltr" className="break-all select-text font-mono text-xs">
-              {identity.scheme} · {fingerprint(identity)}
+        />
+      )}
+      {packet && (
+        <div ref={outputRef} className="space-y-2">
+          {packetChain && (
+            <p className="font-semibold">
+              {t(packet.includes('xkey-exec-v2') ? 'companion.sign' : 'pq.transfer')} ·{' '}
+              {t(packetChain === MAINNET ? 'pq.mainnet' : 'pq.testnet')}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <button className={button} onClick={() => run('proof')}>
-                {t('activation.make')}
-              </button>
+          )}
+          <Notice variant="warning">
+            {t(
+              proofReady
+                ? 'activation.share'
+                : packet.includes('xkey-exec-v2')
+                ? 'companion.warning'
+                : 'pq.share'
+            )}
+          </Notice>
+          {task === 'sync' && !proofReady && packetChain && (
+            <strong role="status">{t('pqUi.signedReturn')}</strong>
+          )}
+          <p>{t('pqUi.scanReturn')}</p>
+          <PQFrames text={packet} t={t} />
+          {(proofReady || send) && <button type="button" className={secondary} onClick={() => navigate('tools')}>
+            {t(proofReady ? 'pqUi.continueTask' : 'pqUi.menu')}
+          </button>}
+          <div>
+            <button
+              className={button}
+              onClick={() =>
+                saveTextFile('xKey-' + crypto.randomUUID() + '.json', 'application/json', packet).catch(() =>
+                  setStatus('error')
+                )
+              }
+            >
+              {t('pq.packet')}
+            </button>
+          </div>
+        </div>
+      )}
+      {(task === 'verify' || task === 'attest') && (
+        <div key={task} className="space-y-3">
+          <h4>{t('pq.vault')}</h4>
+          <p>{t('handbook.verify')}</p> <p className="text-xs">{t('pq.vaultHint')}</p>
+          <label className="block">
+            {t('pq.original')}
+            <input
+              type="file"
+              className={field}
+              onChange={(e) => {
+                setValidFile(false);
+                setStatus('');
+                setWalletFile(e.target.files?.[0]);
+              }}
+            />
+          </label>
+          {task === 'attest' ? (
+            <button className={button} disabled={!walletFile} onClick={() => run('attest')}>
+              {t('pq.attest')}
+            </button>
+          ) : (
+            <>
+              {' '}
+              <label className="block">
+                {t('pq.sidecar')}
+                <input
+                  type="file"
+                  className={field}
+                  onChange={(e) => {
+                    setValidFile(false);
+                    setSignature(e.target.files?.[0]);
+                  }}
+                />
+              </label>
+              <label className="block">
+                {t('pq.expected')}{' '}
+                <input
+                  className={field}
+                  dir="ltr"
+                  maxLength={66}
+                  placeholder={t('pq.expected')}
+                  value={trusted}
+                  onChange={(e) => {
+                    setValidFile(false);
+                    setTrusted(e.target.value);
+                  }}
+                />
+              </label>{' '}
               <button
                 className={button}
-                onClick={() =>
-                  saveTextFile(
-                    'xKey-' + fingerprint(identity) + '.json',
-                    'application/json',
-                    JSON.stringify(identity)
-                  ).catch(() => setStatus('error'))
-                }
+                disabled={!signature || !walletFile || !trusted}
+                onClick={() => run('verify')}
               >
-                {t('pq.public')}
+                {t('pq.verify')}
               </button>
-            </div>
-          </div>
-          {packet && (
-            <div ref={outputRef} className="space-y-2">
-              {packetChain && (
-                <p className="font-semibold">
-                  {t(packet.includes('xkey-exec-v2') ? 'companion.sign' : 'pq.transfer')} ·{' '}
-                  {t(packetChain === MAINNET ? 'pq.mainnet' : 'pq.testnet')}
-                </p>
-              )}
-              <Notice variant="warning">
-                {t(
-                  proofReady
-                    ? 'activation.share'
-                    : packet.includes('xkey-exec-v2')
-                    ? 'companion.warning'
-                    : 'pq.share'
-                )}
-              </Notice>
-              <PQFrames text={packet} t={t} />
-              <div>
-                <button
-                  className={button}
-                  onClick={() =>
-                    saveTextFile('xKey-' + crypto.randomUUID() + '.json', 'application/json', packet).catch(
-                      () => setStatus('error')
-                    )
-                  }
-                >
-                  {t('pq.packet')}
-                </button>
-              </div>
-            </div>
+              {validFile && <Notice variant="success">{t('pq.matched')}</Notice>}
+            </>
           )}
-        </PQCold>
+        </div>
       )}
-
-      <details className="space-y-3 rounded-xl border border-surface-700 bg-surface-800 p-3">
-        <summary className="cursor-pointer font-semibold text-surface-100 marker:text-brand-400">
-          {t('pq.vault')}
-        </summary>
-        <p className="text-xs">{t('pq.vaultHint')}</p>
-        <label className="block">
-          {t('pq.original')}
-          <input
-            type="file"
-            className={field}
-            onChange={(e) => {
-              setValidFile(false);
-              setStatus('');
-              setWalletFile(e.target.files?.[0]);
-            }}
-          />
-        </label>
-        {identity && (
-          <button className={button} disabled={!walletFile} onClick={() => run('attest')}>
-            {t('pq.attest')}
-          </button>
-        )}
-        <label className="block">
-          {t('pq.sidecar')}
-          <input
-            type="file"
-            className={field}
-            onChange={(e) => {
-              setValidFile(false);
-              setSignature(e.target.files?.[0]);
-            }}
-          />
-        </label>
-        <input
-          className={field}
-          dir="ltr"
-          maxLength={66}
-          placeholder={t('pq.expected')}
-          value={trusted}
-          onChange={(e) => {
-            setValidFile(false);
-            setTrusted(e.target.value);
-          }}
-        />
-        <button
-          className={button}
-          disabled={!signature || !walletFile || !trusted}
-          onClick={() => run('verify')}
-        >
-          {t('pq.verify')}
-        </button>
-        {validFile && <Notice variant="success">{t('pq.matched')}</Notice>}
-      </details>
-      {identity && (
-        <details className="space-y-3 rounded-xl border border-surface-700 bg-surface-800 p-3">
-          <summary className="cursor-pointer font-semibold text-surface-100 marker:text-brand-400">
-            {t('pq.transfer')}
-          </summary>
-          <HandbookButton page="layer" />
-          <label className="block">
-            {t('createWallet.network')}
-            {review ? (
+      {identity && task === 'transfer' && chosen && !packet && (
+        <div className="space-y-3">
+          <PQStep current={review ? 2 : 1} total={2} /> <HandbookButton page="layer" />
+          {review && (
+            <div>
+              {t('createWallet.network')}{' '}
               <strong className="block" dir="ltr">
                 {chain === MAINNET ? t('pq.mainnet') : t('pq.testnet')}
               </strong>
-            ) : (
-              <select
-                className={field}
-                value={chain}
-                onChange={(e) => {
-                  setChain(e.target.value === String(MAINNET) ? MAINNET : TESTNET);
-                  setTransfer(blank);
-                  setStatus('');
-                  setPacket('');
-                }}
-              >
-                <option value={TESTNET}>{t('pq.testnet')}</option>
-                <option value={MAINNET}>{t('pq.mainnet')}</option>
-              </select>
-            )}
-          </label>
+            </div>
+          )}{' '}
           {chain === MAINNET && <Notice variant="danger">{t('pq.main')}</Notice>}
           <Notice variant="warning">{t('pq.test')}</Notice>
           {(Object.keys(blank) as (keyof Transfer)[]).map((name) => (
@@ -525,7 +754,7 @@ export default function XLayerPQ({
           {!review && (
             <button
               type="button"
-              className={button}
+              className={secondary}
               onClick={() => {
                 setPacket('');
                 setTransfer({ ...transfer, deadline: String(Math.floor(Date.now() / 1000) + 900) });
@@ -541,7 +770,7 @@ export default function XLayerPQ({
           )}
           {review ? (
             <div className="flex gap-2">
-              <button className={button} onClick={() => setReview(undefined)}>
+              <button className={secondary} onClick={() => setReview(undefined)}>
                 {t('common.cancel')}
               </button>
               <button className={button} onClick={() => run('transfer')}>
@@ -555,6 +784,7 @@ export default function XLayerPQ({
                 try {
                   const { digest } = transferDetails(identity, transfer, chain);
                   setReview({ transfer, digest });
+                  heading.current?.focus();
                   setStatus('');
                   setPacket('');
                 } catch {
@@ -565,7 +795,7 @@ export default function XLayerPQ({
               {t('pq.review')}
             </button>
           )}
-        </details>
+        </div>
       )}
     </fieldset>
   );

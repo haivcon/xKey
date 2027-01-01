@@ -28,6 +28,7 @@ export interface Wallet {
   privateKey?: string;
   seedPhrase?: string;
   balance?: string;
+  lastSyncedAt?: number;
   network?: string;
   groupId?: string;
   notes?: string;

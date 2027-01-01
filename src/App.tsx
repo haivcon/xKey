@@ -1,7 +1,8 @@
-import { CompanionLink } from './components/CompanionLink';
+
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Preferences } from '@capacitor/preferences';
+import { syncWalletBalance, xLayerRpc, type DashboardSyncState } from './features/dashboard/sync';
 import {
   UploadCloud, BarChart3, Settings, Plus, FolderPlus, Eye, EyeOff, ShieldCheck, ChevronRight, ServerOff, FileKey2
 } from 'lucide-react';
@@ -94,6 +95,7 @@ export default function App() {
   const [showQRReceive, setShowQRReceive] = useState(false);
   const [modalChunksPreloaded, setModalChunksPreloaded] = useState(false);
   const [logoLockEnabled, setLogoLockEnabled] = useState(false);
+  const [dashboardSyncState, setDashboardSyncState] = useState<DashboardSyncState>('idle');
   const homeHeaderRef = useRef<HTMLElement | null>(null);
   const createWalletCloseHandlerRef = useRef<(() => void | Promise<void>) | null>(null);
 
@@ -472,9 +474,17 @@ export default function App() {
       </Suspense>
     );
   } else if (location.pathname === '/dashboard') {
+    const syncDashboard = async () => {
+      setDashboardSyncState('loading');
+      const results = await Promise.all(wallets.map(wallet => syncWalletBalance(wallet, xLayerRpc)));
+      const successful = results.filter(result => result.state === 'success');
+      if (successful.length) setWallets(results.map(result => result.wallet));
+      setDashboardSyncState(successful.length === results.length && results.length > 0 ? 'success' : 'error');
+    };
     mainContent = (
       <Suspense fallback={<div className="min-h-screen bg-surface-950 flex items-center justify-center text-brand-500"><BarChart3 className="w-8 h-8 animate-pulse" /></div>}>
-        <DashboardView wallets={wallets} onBack={() => navigate('/')} assetUnit={assetUnit} />
+        <DashboardView wallets={wallets} onBack={() => navigate('/')} assetUnit={assetUnit}
+          onReceive={() => { hapticTap(); setShowQRReceive(true); }} onSync={syncDashboard} syncState={dashboardSyncState} />
       </Suspense>
     );
   } else {
@@ -494,7 +504,7 @@ export default function App() {
         />
 
         <main className="p-4 max-w-[140rem] mx-auto w-full pb-20">
-          <div className="mb-4 flex justify-center empty:hidden"><CompanionLink /></div>
+
           <button
             type="button"
             aria-haspopup="dialog"

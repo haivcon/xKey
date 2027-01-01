@@ -17,6 +17,14 @@ import {
 import type { TranslationFn } from '../contexts/LanguageContext';
 
 type Option = { value: string; label: string; disabled?: boolean; detail?: string };
+// Entry hints only select UI. Unknown and repeated values use the default tab.
+export function initialView(search: string) {
+  const values = new URLSearchParams(search).getAll('view');
+  const view = values.length === 1 ? values[0] : '';
+  const tab = view === 'verify' ? 2 : ['receive', 'send', 'sync'].includes(view) ? 1 : 0;
+  return { tab, history: view === 'history', receive: view === 'receive' };
+}
+
 export function Choice({
   title,
   value,

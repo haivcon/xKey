@@ -127,6 +127,17 @@ export default function Handbook({ page, navigate, onBack }: Props) {
                 </li>)}
               </ol>}
               {current.warning && <Notice variant="warning" className="text-sm">{current.warning}</Notice>}
+              {(page === 'pq' || page === 'layer' || page === 'files') && <>
+                <Notice variant="warning">{t('journey.singleDevice')}</Notice>
+                {[
+                  ['pqUi.setup', 'pqUi.localOnly', 'journey.verify', 'activation.share', 'journey.gas', 'journey.wait'],
+                  ['journey.find', 'journey.original', 'journey.rotation', 'activation.unknown', 'journey.unverified'],
+                  ['pq.transfer', 'companion.signHelp', 'pqUi.reviewRequest', 'companion.warning', 'companion.sendHelp'],
+                ].map(([title, ...steps]) => <details key={title} open={title === (page === 'layer' ? 'pq.transfer' : 'pqUi.setup')}>
+                  <summary className="cursor-pointer py-3 font-semibold marker:text-brand-400">{t(title)}</summary>
+                  <ol className="list-decimal space-y-2 ps-5">{steps.map(key => <li key={key}>{t(key)}</li>)}</ol>
+                </details>)}
+              </>}
               {!!current.flow.length && <ol className="flex gap-2 rounded-xl border border-surface-700 bg-surface-800/50 p-3">
                 {current.flow.map(({ icon: Icon, label }, i) => <li key={label} className="relative min-w-0 flex-1 text-center">
                   {i > 0 && <ChevronRight className="absolute start-0 top-2 h-4 w-4 -translate-x-1/2 text-surface-400 rtl:translate-x-1/2 rtl:rotate-180" />}

@@ -2,6 +2,37 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+dialog.companion-sheet {
+  width: min(100%, 28rem);
+  max-width: 100%;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+dialog.companion-sheet::backdrop { background: rgb(0 0 0 / 60%); }
+
+.pq-offline {
+  overflow-wrap: anywhere;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.pq-offline :is(button, summary, label:has(input[type="checkbox"])) {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.pq-offline summary { cursor: pointer; padding-block: .75rem; }
+.pq-offline :focus-visible, .pq-offline label:has(input[type="radio"]:focus-visible) {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+.pq-offline input[type="file"] { max-width: 100%; overflow: hidden; }
+.pq-offline :is(legend, fieldset, section, details) { min-width: 0; max-width: 100%; }
+.pq-offline [data-task] { overflow-wrap: anywhere; }
+
+
 @theme {
   --color-surface-950: #0a0c10;
   --color-surface-900: #0f1115;

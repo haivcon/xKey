@@ -75,13 +75,14 @@ test('context help returns to the same PQ panel and cannot cover the idle lock',
   await setupSecurityApp(page);
   await page.getByRole('button', { name: /Offline PQ keys/i }).click();
   const panel = page.locator('fieldset').filter({ hasText: 'Offline PQ keys' });
-  const selector = panel.locator('select').first();
-  await selector.selectOption('SLH-DSA-SHA2-128s');
+  await panel.getByText('Choose an algorithm for a separate key.').click();
+  const selector = panel.getByRole('radio', { name: /SLH-DSA/ });
+  await selector.check();
   const help = panel.getByRole('button', { name: /xKey Handbook.*Post-quantum/ });
   await help.click();
   const dialog = page.getByRole('dialog', { name: 'xKey Handbook' });
   await button(dialog, 'Close').click();
-  await expect(selector).toHaveValue('SLH-DSA-SHA2-128s');
+  await expect(selector).toBeChecked();
   await help.click();
   await expect(dialog).toBeVisible();
   await page.clock.fastForward(62000);

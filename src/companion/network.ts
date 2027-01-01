@@ -38,7 +38,7 @@ import legacy from '../features/pq/legacy-runtime.json';
 import code from '../features/pq/bytecode.json';
 
 type Tx = { to: string; data: string; value?: string };
-type Wallet = { request: (o: { method: string; params?: unknown[] }) => Promise<unknown> };
+type Wallet = { on?: (event: string, fn: () => void) => void; removeListener?: (event: string, fn: () => void) => void; request: (o: { method: string; params?: unknown[] }) => Promise<unknown> };
 declare global {
   interface Window {
     okxwallet?: Wallet;
@@ -236,14 +236,15 @@ export async function simulate(tx: Tx, from?: string) {
   const request = { ...tx, ...(from ? { from: address(from) } : {}) };
   return rpc('eth_call', [request, 'latest']);
 }
-export async function submit(tx: Tx, from: string) {
+export async function submit(tx: Tx, from: string, deadline?: string) {
   const wallet = provider();
   check(address(from) === from);
   await head();
   await simulate(tx, from);
   const accounts = await wallet.request({ method: 'eth_accounts' });
-  check(Array.isArray(accounts) && address(accounts[0]) === from);
-  check(Number(await wallet.request({ method: 'eth_chainId' })) === MAINNET);
+  if (!Array.isArray(accounts) || !accounts.length || address(accounts[0]) !== from ||
+      Number(await wallet.request({ method: 'eth_chainId' })) !== MAINNET) throw Error('journey.gasMismatch');
+  if (deadline && Number(deadline) <= Math.floor(Date.now()/1000)) throw Error('journey.expired');
   const hash = await wallet.request({
     method: 'eth_sendTransaction',
     params: [{ from, ...tx, chainId: toQuantity(MAINNET), value: '0x0' }],
